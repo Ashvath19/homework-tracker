@@ -1,7 +1,7 @@
 // Shared server helpers. Files starting with "_" are not turned into API routes by Vercel.
 import { Redis } from '@upstash/redis';
 import crypto from 'node:crypto';
-import webpush from 'web-push';
+import * as webpush from 'web-push'; // web-push 4 has named exports only
 
 export const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
