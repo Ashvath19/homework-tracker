@@ -591,7 +591,7 @@ body.force-light.bd-image { --ink-2: #444444; --ink-3: #5e5e5e; }
   --paper: #f6f4ee; --sheet: #ffffff; --ink: #111111; --ink-2: #4a4a4a; --ink-3: #7c7c7c;
   --rule: #d9d5ca; --pen: #111111; --pen-ink: #ffffff; --red: #d62f1f; --hover: rgba(0, 0, 0, .05); color-scheme: light;
 }
-[data-look=neo] body, [data-look=neo] body.force-light { --accent: #2b5bff; --on-accent: #ffffff; --shadow: var(--ink); }
+[data-look=neo] body, [data-look=neo] body.force-light { --accent: #35276b; --on-accent: #ffffff; --shadow: var(--ink); }
 @media (prefers-color-scheme: dark) {
   :root[data-look=neo] {
     --paper: #121212; --sheet: #1c1c1c; --ink: #f5f5f5; --ink-2: #b5b5b5; --ink-3: #7d7d7d;
