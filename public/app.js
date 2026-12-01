@@ -965,10 +965,23 @@ const ART = [
   { id: 'sky-birds', name: 'Sky and birds', by: 'Kelly Zhang', file: '/backdrops/sky-birds.jpg', thumb: '/backdrops/sky-birds-thumb.jpg', main: '#9fb4e6', avg: '#e7edfa', tone: 'light' },
 ];
 const artById = (id) => ART.find((a) => a.id === id) || ART[0];
-// A light drawing always uses the site's light look (light boxes, dark text), even in dark mode.
-const forcedLight = () => backdrop.mode === 'art' && artById(backdrop.art).tone === 'light';
-const isDark = () => !!window.matchMedia?.('(prefers-color-scheme: dark)').matches && !forcedLight();
-let backdrop = { mode: 'plain', color: '#8ec5fc', stops: ['#a1c4fd', '#fbc2eb'], art: 'sky-birds', dir: '135', fade: 0.72, textLight: '', textDark: '',
+// Presets: the overall style of the site. pv = colors for the little preview in Settings
+// [background, text, accent]. modes: which of light/dark it has ('light' = always light, 'dark' = always dark).
+const LOOKS = [
+  { id: 'minimal', name: 'Minimalist', pv: ['#ffffff', '#111111', '#111111'], modes: 'both' },
+  { id: 'neo', name: 'Neo-minimalist', pv: ['#f6f4ee', '#111111', '#2b5bff'], modes: 'both' },
+  { id: 'paper', name: 'Paper', pv: ['#f6efdf', '#2b2520', '#2a4b8d'], modes: 'light', serif: true },
+  { id: 'soft', name: 'Soft', pv: ['#f2f3f6', '#1f2430', '#6070ff'], modes: 'both' },
+  { id: 'midnight', name: 'Midnight', pv: ['#000000', '#f5f5f7', '#7aa2ff'], modes: 'dark' },
+  { id: 'contrast', name: 'High contrast', pv: ['#ffffff', '#000000', '#000000'], modes: 'both' },
+  { id: 'terminal', name: 'Terminal', pv: ['#0a0f0b', '#5af78e', '#5af78e'], modes: 'both', mono: true },
+];
+const lookById = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];
+// A light drawing, or the Paper preset, always uses the light look (light boxes, dark text), even in dark mode.
+// Midnight is always dark (unless a light drawing is behind it).
+const forcedLight = () => (backdrop.mode === 'art' && artById(backdrop.art).tone === 'light') || lookById(backdrop.look).modes === 'light';
+const isDark = () => !forcedLight() && (lookById(backdrop.look).modes === 'dark' || !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+let backdrop = { look: 'minimal', mode: 'plain', color: '#8ec5fc', stops: ['#a1c4fd', '#fbc2eb'], art: 'sky-birds', dir: '135', fade: 0.72, textLight: '', textDark: '',
   tintOn: false, tint: '#7c6cf0', tintStrength: 1, tintFrom: 'backdrop' };
 // Text color is saved separately for light and dark mode, so dark text picked in the day
 // doesn't vanish when your device switches to dark mode at night.
@@ -1028,6 +1041,8 @@ function backdropCss() {
   return '';
 }
 function applyBackdrop() {
+  const look = lookById(backdrop.look);
+  if (look.id === 'minimal') delete document.documentElement.dataset.look; else document.documentElement.dataset.look = look.id;
   const css = backdropCss();
   const st = document.body.style;
   document.body.classList.toggle('has-bd', !!css);
@@ -1057,8 +1072,8 @@ function applyBackdrop() {
 }
 function saveBackdrop(changes) {
   backdrop = { ...backdrop, ...changes };
-  const { mode, color, stops, art, dir, fade, textLight, textDark, tintOn, tint, tintStrength, tintFrom, photoFit } = backdrop;
-  safeSet('hw-backdrop', JSON.stringify({ mode, color, stops, art, dir, fade, textLight, textDark, tintOn, tint, tintStrength, tintFrom, photoFit }));
+  const { look, mode, color, stops, art, dir, fade, textLight, textDark, tintOn, tint, tintStrength, tintFrom, photoFit } = backdrop;
+  safeSet('hw-backdrop', JSON.stringify({ look, mode, color, stops, art, dir, fade, textLight, textDark, tintOn, tint, tintStrength, tintFrom, photoFit }));
   applyBackdrop();
 }
 applyBackdrop();
@@ -1146,10 +1161,21 @@ function backdropCard() {
   const photo = safeGet('hw-backdrop-photo');
   const text = textNow();
   const inkNow = text || getComputedStyle(document.body).getPropertyValue('--ink').trim();
-  const modes = { plain: 'Plain', color: 'Color', gradient: 'Gradient', art: 'Art', photo: 'Photo' };
+  const modes = { plain: 'None', color: 'Color', gradient: 'Gradient', art: 'Art', photo: 'Photo' };
+  const lookNow = lookById(b.look);
   const pick = (id, label, value) => `<label class="color-pick"><input type="color" id="${id}" value="${esc(value)}"><span>${label}</span></label>`;
   return `
+    <h4 class="sub">Preset</h4>
+    <div class="look-grid" role="group" aria-label="Preset">${LOOKS.map((l) => {
+      const [bg, fg, ac] = l.pv;
+      return `<button class="look-tile ${l.id === lookNow.id ? 'on' : ''}" data-action="look" data-look="${l.id}" aria-pressed="${l.id === lookNow.id}">
+        <span class="look-pv" style="background:${bg};color:${fg};${l.serif ? 'font-family:Georgia,serif;' : ''}${l.mono ? 'font-family:ui-monospace,Menlo,monospace;' : ''}${l.id === 'neo' ? `outline:2px solid ${fg};outline-offset:-5px;` : ''}">
+          <b>Aa</b><i style="background:${fg}"></i><i style="background:${fg}"></i>
+          <span><em style="background:${ac}"></em><em style="border:1.5px solid ${fg}"></em></span></span>
+        ${esc(l.name)}<small>${l.modes === 'both' ? 'Light and dark' : l.modes === 'light' ? 'Always light' : 'Always dark'}</small></button>`;
+    }).join('')}</div>
     <h4 class="sub">Backdrop</h4>
+    ${b.mode === 'plain' ? `<p class="hint">None: the ${esc(lookNow.name)} preset's own background.</p>` : ''}
     <div class="seg bd-modes" role="group" aria-label="Backdrop">
       ${Object.entries(modes).map(([id, label]) => `<button data-action="bd-mode" data-mode="${id}" aria-pressed="${b.mode === id}">${label}</button>`).join('')}
     </div>
@@ -1199,7 +1225,9 @@ function backdropCard() {
       ${pick('text-color', text ? 'Your color' : 'Default', inkNow)}
       ${text ? `<button class="link-btn" data-action="text-reset">Back to default</button>` : ''}
     </div>
-    <p class="hint">${forcedLight() && darkMq?.matches ? 'This drawing always uses the light look, so this is your light mode text color.' : `For ${isDark() ? 'dark' : 'light'} mode. ${isDark() ? 'Light' : 'Dark'} mode keeps its own text color.`}</p>
+    <p class="hint">${forcedLight() && darkMq?.matches ? `${lookById(backdrop.look).modes === 'light' ? `The ${esc(lookById(backdrop.look).name)} preset` : 'This drawing'} always uses the light look, so this is your light mode text color.`
+      : lookById(backdrop.look).modes === 'dark' && !forcedLight() ? `The ${esc(lookById(backdrop.look).name)} preset is always dark, so this is your dark mode text color.`
+      : `For ${isDark() ? 'dark' : 'light'} mode. ${isDark() ? 'Light' : 'Dark'} mode keeps its own text color.`}</p>
     <p class="bad" id="text-warn" ${!text || contrast() >= 3 ? 'hidden' : ''}>This text color is hard to read on your backdrop. Try a darker or lighter one.</p>
     <p class="hint">Saved on this device only.</p>`;
 }
@@ -2044,6 +2072,7 @@ document.addEventListener('click', async (e) => {
       if (el.dataset.mode === 'photo' && !safeGet('hw-backdrop-photo')) $('#bd-file')?.click();
       render(); break;
     case 'bd-art': saveBackdrop({ mode: 'art', art: el.dataset.art }); render(); break;
+    case 'look': saveBackdrop({ look: lookById(el.dataset.look).id }); render(); break;
     case 'bd-swap': saveBackdrop({ stops: [...backdrop.stops].reverse() }); render(); break;
     case 'bd-stop-add': { // new color: a blend of the last two, so the gradient stays smooth until you change it
       const [a, z] = backdrop.stops.slice(-2).map(rgb);
