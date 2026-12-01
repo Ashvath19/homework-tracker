@@ -963,6 +963,7 @@ const MAX_STOPS = 6;
 // avg = its average color (for the text readability warning).
 const ART = [
   { id: 'sky-birds', name: 'Sky and birds', by: 'Kelly Zhang', file: '/backdrops/sky-birds.jpg', thumb: '/backdrops/sky-birds-thumb.jpg', main: '#9fb4e6', avg: '#e7edfa', tone: 'light' },
+  { id: 'sky-stars', name: 'Sky full of stars', by: 'April Tang', file: '/backdrops/sky-stars.jpg', thumb: '/backdrops/sky-stars-thumb.jpg', main: '#6a5acd', avg: '#261e58', tone: 'dark' },
 ];
 const artById = (id) => ART.find((a) => a.id === id) || ART[0];
 // Presets: the overall style of the site. pv = colors for the little preview in Settings
@@ -979,8 +980,11 @@ const LOOKS = [
 const lookById = (id) => LOOKS.find((l) => l.id === id) || LOOKS[0];
 // A light drawing, or the Paper preset, always uses the light look (light boxes, dark text), even in dark mode.
 // Midnight is always dark (unless a light drawing is behind it).
-const forcedLight = () => (backdrop.mode === 'art' && artById(backdrop.art).tone === 'light') || lookById(backdrop.look).modes === 'light';
-const isDark = () => !forcedLight() && (lookById(backdrop.look).modes === 'dark' || !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+// A dark drawing always uses the dark look, even with the Paper preset or in light mode.
+const artTone = () => (backdrop.mode === 'art' ? artById(backdrop.art).tone : null);
+const forcedDark = () => artTone() === 'dark';
+const forcedLight = () => !forcedDark() && (artTone() === 'light' || lookById(backdrop.look).modes === 'light');
+const isDark = () => forcedDark() || (!forcedLight() && (lookById(backdrop.look).modes === 'dark' || !!window.matchMedia?.('(prefers-color-scheme: dark)').matches));
 let backdrop = { look: 'minimal', mode: 'plain', color: '#8ec5fc', stops: ['#a1c4fd', '#fbc2eb'], art: 'sky-birds', dir: '135', fade: 0.72, textLight: '', textDark: '',
   tintOn: false, tint: '#7c6cf0', tintStrength: 1, tintFrom: 'backdrop' };
 // Text color is saved separately for light and dark mode, so dark text picked in the day
@@ -1049,6 +1053,7 @@ function applyBackdrop() {
   // Drawings and photos show as they are: no tint or blur over them.
   document.body.classList.toggle('bd-image', !!css && isImageBackdrop());
   document.body.classList.toggle('force-light', forcedLight());
+  document.body.classList.toggle('force-dark', forcedDark());
   st.setProperty('--bd', css || 'none');
   st.setProperty('--bd-fade', `${Math.round(Math.min(0.95, Math.max(0.4, +backdrop.fade || 0.72)) * 100)}%`);
   // Your text color, with lighter shades of it for hints and labels
@@ -1225,7 +1230,8 @@ function backdropCard() {
       ${pick('text-color', text ? 'Your color' : 'Default', inkNow)}
       ${text ? `<button class="link-btn" data-action="text-reset">Back to default</button>` : ''}
     </div>
-    <p class="hint">${forcedLight() && darkMq?.matches ? `${lookById(backdrop.look).modes === 'light' ? `The ${esc(lookById(backdrop.look).name)} preset` : 'This drawing'} always uses the light look, so this is your light mode text color.`
+    <p class="hint">${forcedDark() && !darkMq?.matches ? 'This drawing always uses the dark look, so this is your dark mode text color.'
+      : forcedLight() && darkMq?.matches ? `${lookById(backdrop.look).modes === 'light' ? `The ${esc(lookById(backdrop.look).name)} preset` : 'This drawing'} always uses the light look, so this is your light mode text color.`
       : lookById(backdrop.look).modes === 'dark' && !forcedLight() ? `The ${esc(lookById(backdrop.look).name)} preset is always dark, so this is your dark mode text color.`
       : `For ${isDark() ? 'dark' : 'light'} mode. ${isDark() ? 'Light' : 'Dark'} mode keeps its own text color.`}</p>
     <p class="bad" id="text-warn" ${!text || contrast() >= 3 ? 'hidden' : ''}>This text color is hard to read on your backdrop. Try a darker or lighter one.</p>

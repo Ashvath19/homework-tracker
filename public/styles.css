@@ -770,3 +770,50 @@ body.force-light.bd-image { --ink-2: #444444; --ink-3: #5e5e5e; }
 .look-pv i:nth-of-type(2) { width: 70%; }
 .look-pv span { display: flex; gap: 4px; margin-top: auto; }
 .look-pv span em { width: 14px; height: 14px; border-radius: 4px; }
+
+/* A dark drawing as the backdrop: always the dark look (each preset's dark colors), even in light mode.
+   These are the dark-mode rules above, repeated for body.force-dark. */
+body.force-dark {
+    --paper: #0e0e0e;
+    --sheet: #171717;
+    --ink: #f2f2f2;
+    --ink-2: #a3a3a3;
+    --ink-3: #6e6e6e;
+    --rule: #262626;
+    --pen: #f2f2f2;
+    --pen-ink: #0e0e0e;
+    --red: #ff6b5e;
+    --amber: #f0b44c;
+    --hl-soft: rgba(255, 255, 255, .1);
+    --hover: rgba(255, 255, 255, .05);
+    color-scheme: dark;
+}
+[data-look=neo] body.force-dark {
+    --paper: #121212; --sheet: #1c1c1c; --ink: #f5f5f5; --ink-2: #b5b5b5; --ink-3: #7d7d7d;
+    --rule: #333333; --pen: #f5f5f5; --pen-ink: #121212; --red: #ff6250; --hover: rgba(255, 255, 255, .06); color-scheme: dark;
+}
+[data-look=neo] body.force-dark { --accent: #ff5e7e; --on-accent: #111111;
+}
+[data-look=soft] body.force-dark {
+    --paper: #14161b; --sheet: #1e2128; --ink: #eceef3; --ink-2: #a5abb8; --ink-3: #6c7282;
+    --rule: #2a2e37; --pen: #8b97ff; --pen-ink: #111111; --red: #ff7b72; --hover: rgba(255, 255, 255, .05); color-scheme: dark;
+}
+[data-look=soft] body.force-dark { --accent: #8b97ff; --on-accent: #111111;
+}
+[data-look=contrast] body.force-dark {
+    --paper: #000000; --sheet: #000000; --ink: #ffffff; --ink-2: #f0f0f0; --ink-3: #d0d0d0;
+    --rule: #a0a0a0; --pen: #ffffff; --pen-ink: #000000; --red: #ff8a8a; --amber: #ffcf6b; --hover: rgba(255, 255, 255, .1); color-scheme: dark;
+}
+[data-look=terminal] body.force-dark {
+    --paper: #0a0f0b; --sheet: #0f1710; --ink: #5af78e; --ink-2: #3fbf6a; --ink-3: #2c8048;
+    --rule: #17391f; --pen: #5af78e; --pen-ink: #0a0f0b; --red: #ff5f56; --amber: #f3c969; --hover: rgba(90, 247, 142, .07); color-scheme: dark;
+}
+[data-look=terminal] body.force-dark { --accent: #5af78e; --on-accent: #0a0f0b;
+}
+[data-look=paper] body.force-dark { --display: var(--font); --accent: var(--ink); --on-accent: var(--paper); }
+[data-look=midnight] body.force-dark {
+  --paper: #000000; --sheet: #0e0e10; --ink: #f5f5f7; --ink-2: #a1a1aa; --ink-3: #66666e;
+  --rule: #1d1d21; --pen: #7aa2ff; --pen-ink: #000000; --red: #ff6b6b; --amber: #f5b84c;
+  --hover: rgba(255, 255, 255, .05); --accent: #7aa2ff; --on-accent: #000000;
+}
+body.force-dark.bd-image { --ink-2: #cfcbe0; --ink-3: #a29dbb; }
