@@ -399,11 +399,8 @@ let calSel = null;   // 'YYYY-MM-DD' selected day
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 // cls: a class to show only its homework, null for everything, undefined to hide the calendar
-function renderCalendar(cls) {
-  const el = $('#cal');
+function renderCalendar(cls, el = $('#cal')) {
   if (!el) return;
-  if (cls === undefined) { el.hidden = true; el.innerHTML = ''; return; }
-  el.hidden = false;
 
   const today = dateStr(new Date());
   calSel ||= today;
@@ -727,15 +724,16 @@ function render() {
   const cls = m && classById(m[1]);
   if (m && !cls) { location.hash = '#/'; return; }
 
-  renderSidebar(cls ? cls.id : route);
+  renderTopbar(cls ? '/classes' : route);
   if (route === '/setup' && isOwn()) {
     renderSetup();
     if (!schoolList) fetch('/schools/index.json').then((r) => r.json()).then((j) => { schoolList = j; render(); }).catch(() => {});
   }
   else if (route === '/settings') renderSettings();
+  else if (route === '/classes') renderClasses();
+  else if (route === '/calendar') renderCalendarPage();
   else if (cls) renderClass(cls);
   else renderDashboard();
-  renderCalendar(route === '/settings' || route === '/setup' ? undefined : (cls ? cls : null));
 }
 
 let loginMode = 'key';
@@ -863,21 +861,12 @@ function renderOwnLogin() {
     </div>`;
 }
 
-function renderSidebar(active) {
-  const counts = {};
-  pending().forEach((t) => (counts[t.classId] = (counts[t.classId] || 0) + 1));
-
-  document.querySelector('[data-route="/"]').classList.toggle('active', active === '/');
-  document.querySelector('[data-route="/settings"]').classList.toggle('active', active === '/settings');
-  $('#class-list').innerHTML = classes().map((c) => `
-    <a href="#/class/${c.id}" class="nav-link ${c.id === active ? 'active' : ''}">
-      <span class="dot" style="background:${classColor(c)}"></span>
-      <span>${esc(c.name)}</span>
-      <span class="count">${counts[c.id] || ''}</span>
-    </a>`).join('') || `<p class="subtitle" style="margin:4px 10px;font-size:13px">No classes yet</p>`;
+function renderTopbar(active) {
+  for (const a of document.querySelectorAll('.topnav .nav-link')) a.classList.toggle('active', a.dataset.route === active);
   $('#sync-status').textContent = !linked() ? (ONLINE && !isOwn() ? 'Moodle not connected' : '')
-    : meta.lastError ? `⚠️ ${srcName()} sync problem`
+    : meta.lastError ? `${srcName()} sync problem`
     : meta.lastSync ? `${srcName()} checked ${ago(meta.lastSync)}` : '';
+  $('#sync-status').classList.toggle('bad', !!(linked() && meta.lastError));
 }
 
 function quickAddForm(classId) {
@@ -888,11 +877,15 @@ function quickAddForm(classId) {
        </select>`;
   return `
     <form class="quick-add" data-form="add">
-      <input name="title" placeholder="Add homework…" required autocomplete="off" aria-label="Homework title">
-      ${classPicker}
-      <select name="tag" aria-label="Type">${tagOptions('homework')}</select>
-      <input type="date" name="due" value="${nextMeeting(classId ? classById(classId) : classes()[0])}" aria-label="Due date">
-      <button class="primary">Add</button>
+      <span class="qa-plus" aria-hidden="true">+</span>
+      <input name="title" placeholder="Add homework" required autocomplete="off" aria-label="Homework title">
+      <span class="qa-more">
+        ${classPicker}
+        <select name="tag" aria-label="Type">${tagOptions('homework')}</select>
+        <input type="date" name="due" value="${nextMeeting(classId ? classById(classId) : classes()[0])}" aria-label="Due date">
+        <button class="primary">Add</button>
+      </span>
+      <kbd class="qa-key" aria-hidden="true">/</kbd>
     </form>`;
 }
 
@@ -913,9 +906,10 @@ function taskRow(t, showClass) {
   const c = classById(t.classId);
   const due = dueInfo(t.due);
   const tag = TAGS[t.tag] || TAGS.homework;
-  const title = `<span class="tag tag-${t.tag || 'homework'}">${tag.label}</span>${esc(t.title)}`;
-  const meta = (showClass && c) || t.notes || t.doneBy === 'moodle' || t.doneBy === 'canvas' || t.doneBy === 'schoology' || t.source === 'lesson' || t.files?.length || t.study?.length ? `<span class="task-meta">
+  const title = `${esc(t.title)}${tag.big ? ` <span class="tag tag-${t.tag}">${tag.label.toLowerCase()}</span>` : ''}`;
+  const meta = (showClass && c) || (t.tag && t.tag !== 'homework' && !tag.big) || t.notes || t.doneBy === 'moodle' || t.doneBy === 'canvas' || t.doneBy === 'schoology' || t.source === 'lesson' || t.files?.length || t.study?.length ? `<span class="task-meta">
           ${showClass && c ? `<span class="chip"><span class="dot" style="background:${classColor(c)}"></span>${esc(c.name)}</span>` : ''}
+          ${!tag.big && t.tag && t.tag !== 'homework' ? `<span>${tag.label}</span>` : ''}
           ${t.source === 'lesson' && !t.done ? `<span title="From the lesson plan for ${esc(t.chapter || '')}">Lesson plan</span>` : ''}
           ${!t.done && (t.study?.length) ? `<span>${t.study.length} study file${t.study.length === 1 ? '' : 's'}</span>` : ''}
           ${!t.done && !t.study?.length && t.files?.length ? `<span>${t.files.length} file${t.files.length === 1 ? '' : 's'}</span>` : ''}
@@ -930,7 +924,7 @@ function taskRow(t, showClass) {
         <button class="task-title" data-action="open-task">${title}</button>
         ${meta}
       </div>
-      ${t.done ? '' : `<span class="due ${due.cls}">${due.cls === 'today' ? `<span class="hl">${due.label}</span>` : due.label}${t.dueEstimated ? '<span class="est" title="Estimated: the next lesson plan isn’t posted yet">?</span>' : ''}</span>`}
+      ${t.done ? '' : `<span class="due ${due.cls}">${due.label}${t.dueEstimated ? '<span class="est" title="Estimated: the next lesson plan isn’t posted yet">?</span>' : ''}</span>`}
       <button class="edit-btn" data-action="edit-task" aria-label="Edit ${esc(t.title)}" title="Edit">${PENCIL}</button>
     </li>`;
 }
@@ -1047,8 +1041,14 @@ function applyBackdrop() {
   // Everything drawn in "ink" follows it: secondary text, dates and labels (slightly softer shades
   // of your color), divider lines, borders and hover highlights.
   const mix = (pct, base = 'var(--paper)') => text && `color-mix(in srgb, ${text} ${pct}%, ${base})`;
+  // A light text color on a light page (or dark on dark) also flips the solid surfaces (buttons, the add bar,
+  // dialogs) and the text on black "selected" pills, so nothing ends up white on white.
+  const lightText = text && (([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b)([1, 3, 5].map((i) => parseInt(text.slice(i, i + 2), 16))) > 150;
+  const darkPage = isDark() && !forcedLight();
   for (const [k, v] of Object.entries({
     '--ink': text, '--ink-2': mix(86), '--ink-3': mix(68), '--rule': mix(48), '--hover': mix(10, 'transparent'),
+    '--on-ink': text && (lightText ? '#111111' : '#ffffff'),
+    '--sheet': text && lightText !== darkPage ? (lightText ? '#1b1b1b' : '#ffffff') : null,
   })) {
     if (v) st.setProperty(k, v); else st.removeProperty(k);
   }
@@ -1369,18 +1369,64 @@ function feedCard() {
     </details>`;
 }
 
+// ---------- dashboard ----------
+// The slider: two weeks of days. Tap a day to see just what's due then; tap it again (or All) for everything.
+let dashDay = null;   // 'YYYY-MM-DD' picked in the slider, or null for All
+let slideStart = null; // first day shown in the slider
+function mondayOf(ds) { const d = parseDate(ds); const back = (d.getDay() + 6) % 7; return addDaysStr(ds, -back); }
+function daySlider(todo) {
+  const today = dateStr(new Date());
+  slideStart ||= mondayOf(today);
+  const byDay = {};
+  for (const t of todo) if (t.due) (byDay[t.due] ||= []).push(t);
+  const days = Array.from({ length: 14 }, (_, i) => addDaysStr(slideStart, i));
+  return `<div class="slider" role="group" aria-label="Pick a day">
+    <button class="slide-all ${dashDay ? '' : 'on'}" data-action="dash-day" data-date="">All</button>
+    <button class="slide-move" data-action="slide" data-step="-7" aria-label="Earlier week">‹</button>
+    <div class="slide-days">${days.map((ds) => {
+      const list = byDay[ds] || [];
+      const info = dayInfo(ds);
+      const off = info ? info.off : isWeekend(ds);
+      const big = list.some((t) => TAGS[t.tag]?.big);
+      const late = ds < today && list.length;
+      const d = parseDate(ds);
+      const label = `${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}, ${list.length ? `${list.length} due` : 'nothing due'}${big ? ', has a test or quiz' : ''}`;
+      return `<button class="sday ${ds === today ? 'today' : ''} ${ds === dashDay ? 'pick' : ''} ${off ? 'off' : ''} ${late ? 'late' : ''}" data-action="dash-day" data-date="${ds}" aria-pressed="${ds === dashDay}" aria-label="${esc(label)}">
+        <span class="sw">${WEEKDAY_NAMES[d.getDay()].slice(0, 3)}</span><b>${d.getDate()}</b>
+        <i class="sbar ${big ? 'big' : ''}" style="width:${Math.min(list.length, 4) * 10}px"></i></button>`;
+    }).join('')}</div>
+    <button class="slide-move" data-action="slide" data-step="7" aria-label="Later week">›</button>
+    ${slideStart !== mondayOf(today) ? `<button class="slide-today" data-action="slide" data-step="0">Today</button>` : ''}
+  </div>`;
+}
+
+function dashSummary(allTodo, b) {
+  const todayInfo = dayInfo(dateStr(new Date()));
+  const letter = isOwn() ? dayName(todayInfo, true) : (school?.today === dateStr(new Date()) && school.letter ? `${school.letter} day` : '');
+  const bigOne = [...allTodo].filter((t) => TAGS[t.tag]?.big && t.due && daysUntil(t.due) >= 0 && daysUntil(t.due) < 7).sort(byDue)[0];
+  const parts = [`<b>${allTodo.length} open</b>`];
+  if (b.late.length) parts.push(`<span class="bad">${b.late.length} overdue</span>`);
+  if (bigOne) parts.push(`${esc(classById(bigOne.classId)?.name || '')} ${TAGS[bigOne.tag].label.toLowerCase()} ${dueInfo(bigOne.due).label.toLowerCase()}`);
+  if (letter) parts.push(esc(letter));
+  else if (todayInfo?.off) parts.push('No school today');
+  return parts.join(' · ');
+}
+
 function renderDashboard() {
   const main = $('#main');
+  const now = new Date();
+  const head = (summary) => `<header class="dash-head">
+      <p class="dash-date">${now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</p>
+      <h1>${WEEKDAY_NAMES[now.getDay()]}</h1>
+      ${summary ? `<p class="dash-sum">${summary}</p>` : ''}
+    </header>`;
   if (!classes().length) {
     main.innerHTML = `
-      <div class="page-header"><h2>Dashboard</h2></div>
-      <p class="subtitle">Everything you have due, in date order.</p>
+      ${head('')}
       ${sgySetupCard()}
       <div class="empty">
         <p>${ONLINE && isOwn() && feed ? `Nothing from ${feed.label} yet. Your classes show up here as soon as teachers post assignments, or you can add them yourself.` : ONLINE && isOwn() ? 'Add your classes to get started, or connect Canvas or Schoology in Settings if your school uses one. Then add homework as you get it.' : ONLINE ? 'Nothing from Moodle yet. Your classes show up here as soon as teachers post assignments, or you can add them yourself.' : 'Start by adding your classes.'}</p>
-        <div class="row" style="justify-content:center">
-          <button class="btn" data-action="new-class">Add a class</button>
-        </div>
+        <button class="btn" data-action="new-class">Add a class</button>
       </div>`;
     return;
   }
@@ -1398,21 +1444,61 @@ function renderDashboard() {
     else buckets.later.push(t);
   }
 
+  let body;
+  if (dashDay) {
+    // one day, picked in the slider
+    const info = dayInfo(dashDay);
+    const name = parseDate(dashDay).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+    const list = applyFilter(tasks().filter((t) => t.due === dashDay && classById(t.classId))).sort((a, b) => a.done - b.done || byDue(a, b));
+    body = `<section class="day-view">
+        <div class="day-view-head"><h2>${esc(name)}${dayName(info) ? ` · ${esc(dayName(info, true))}` : info?.off ? ' · No school' : ''}</h2>
+          <button class="link-btn" data-action="dash-day" data-date="">Back to all</button></div>
+        ${info?.note ? `<p class="hint">${esc(info.note)}</p>` : ''}
+        ${list.length ? `<ul class="task-list">${list.map((t) => taskRow(t, true)).join('')}</ul>` : ''}
+        <p class="empty-line">${list.length ? `That's everything due ${esc(WEEKDAY_NAMES[parseDate(dashDay).getDay()])}.` : 'Nothing due this day.'} Tap another day, or All to see everything.</p>
+      </section>`;
+  } else {
+    const left = group('Overdue', buckets.late, true, 'overdue') + group('Today', buckets.today, true) + group('Tomorrow', buckets.tomorrow, true);
+    const right = group('This week', buckets.week, true) + group('Later', buckets.later, true) + group('No due date', buckets.none, true);
+    body = todo.length
+      ? `<div class="dash-cols"><div>${left || right}</div><div>${left ? right : ''}</div></div>`
+      : `<div class="empty"><p>Nothing due. Add homework below when you get some.</p></div>`;
+  }
+
   main.innerHTML = `
-    ${hero(allTodo, buckets)}
-    ${dayPicker()}
+    ${head(dashSummary(allTodo, buckets))}
+    ${daySlider(allTodo)}
     ${sgySetupCard()}
-    ${quickAddForm(null)}
+    ${dayPicker()}
     ${sortBox()}
     ${filterBar(allTodo)}
-    ${group('Overdue', buckets.late, true, 'overdue')}
-    ${group('Today', buckets.today, true)}
-    ${group('Tomorrow', buckets.tomorrow, true)}
-    ${group('This week', buckets.week, true)}
-    ${group('Later', buckets.later, true)}
-    ${group('No due date', buckets.none, true)}
-    ${todo.length ? '' : `<div class="empty"><p>Nothing due. Add homework above when you get some.</p></div>`}
-    ${completedSection(tasks().filter((t) => t.done && classById(t.classId)), true)}`;
+    ${body}
+    ${dashDay ? '' : completedSection(tasks().filter((t) => t.done && classById(t.classId)), true)}
+    ${quickAddForm(null)}`;
+}
+
+// ---------- classes page ----------
+function renderClasses() {
+  const list = classes();
+  const open = (c) => tasks().filter((t) => t.classId === c.id && !t.done);
+  $('#main').innerHTML = `
+    <div class="page-header"><h2>Classes</h2><div class="actions"><button class="btn" data-action="new-class">Add class</button></div></div>
+    ${list.length ? `<ul class="class-rows">${list.map((c) => {
+      const o = open(c).sort(byDue);
+      const late = o.filter((t) => t.due && daysUntil(t.due) < 0).length;
+      const next = o.find((t) => t.due && daysUntil(t.due) >= 0) || o[0];
+      return `<li><a href="#/class/${c.id}">
+        <span class="dot" style="background:${classColor(c)}"></span>
+        <span class="cr-name">${esc(c.name)}${c.day ? `<small>${esc(c.day)} days</small>` : ''}</span>
+        <span class="cr-next">${next ? `${esc(next.title)} · ${dueInfo(next.due).label.toLowerCase()}` : 'All caught up'}</span>
+        <span class="cr-count">${late ? `<span class="bad">${late} late</span> · ` : ''}${o.length}</span></a></li>`;
+    }).join('')}</ul>` : `<div class="empty"><p>No classes yet. Add one, or connect Moodle, Canvas or Schoology.</p></div>`}`;
+}
+
+// ---------- calendar page ----------
+function renderCalendarPage() {
+  $('#main').innerHTML = `<div class="page-header"><h2>Calendar</h2></div><div id="cal" class="cal-page"></div>`;
+  renderCalendar(null, $('#cal'));
 }
 
 // ---------- Schoology "To sort" box ----------
@@ -1443,44 +1529,6 @@ function sortBox() {
 function firstName() {
   const n = me?.name || '';
   return (n.match(/\(([^)]+)\)/)?.[1] || n.split(' ')[0] || '').trim();
-}
-
-function hero(allTodo, b) {
-  const now = new Date();
-  const dateLine = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const todayInfo = dayInfo(dateStr(now));
-  const letter = isOwn() ? dayName(todayInfo) : (school?.today === dateStr(now) ? school.letter : null);
-  const dayBadge = !todayInfo && isOwn() ? ''
-    : letter
-    ? `<span class="day-badge day-${esc(letter)} ${letter.length > 2 ? 'wide' : ''}" title="${esc(isOwn() ? dayName(todayInfo, true) : `${letter} day on the VCHS calendar`)}">${esc(letter)}<small>day</small></span>`
-    : todayInfo && !todayInfo.off ? `<span class="day-badge day-reg" title="Regular school day">✓<small>school</small></span>`
-    : `<span class="day-badge day-off" title="No classes today">–<small>no school</small></span>`;
-
-  // one plain sentence about what matters next
-  let line;
-  const tomorrowCount = b.tomorrow.length, todayCount = b.today.length;
-  if (!allTodo.length) line = 'Nothing on your list. Enjoy it.';
-  else if (todayCount) line = `${todayCount} thing${todayCount === 1 ? '' : 's'} due today${tomorrowCount ? `, ${tomorrowCount} tomorrow` : ''}.`;
-  else if (tomorrowCount) line = `${tomorrowCount} thing${tomorrowCount === 1 ? '' : 's'} due tomorrow.`;
-  else {
-    const next = [...allTodo].filter((t) => t.due).sort(byDue).find((t) => daysUntil(t.due) >= 0);
-    line = next ? `Next up: ${esc(next.title)}, ${dueInfo(next.due).label.toLowerCase()}.` : 'Nothing due soon.';
-  }
-  const bigOne = [...allTodo].filter((t) => (t.tag === 'test' || t.tag === 'quiz') && t.due && daysUntil(t.due) >= 0 && daysUntil(t.due) < 7).sort(byDue)[0];
-  const testLine = bigOne
-    ? `<p class="hero-note"><span class="tag tag-${bigOne.tag}">${TAGS[bigOne.tag].label}</span>${esc(classById(bigOne.classId)?.name || '')}, ${dueInfo(bigOne.due).label.toLowerCase()}</p>` : '';
-  const late = b.late.length ? `<p class="hero-note bad">${b.late.length} overdue</p>` : '';
-
-  return `
-    <header class="hero">
-      <div class="hero-text">
-        <p class="hero-date">${dateLine}</p>
-        <h2>Welcome back${firstName() ? `, <span class="hl">${esc(firstName())}</span>` : ''}</h2>
-        <p class="hero-line">${line}</p>
-        ${testLine}${late}
-      </div>
-      ${ONLINE && (school || schedule) ? dayBadge : ''}
-    </header>`;
 }
 
 // Classes from Moodle lesson plans need to know if you're in the A-day or B-day section.
@@ -1867,6 +1915,12 @@ document.addEventListener('click', async (e) => {
   switch (el.dataset.action) {
     case 'filter': tagFilter = el.dataset.tag || null; render(); break;
     case 'cal-day': calSel = el.dataset.date; render(); break;
+    case 'dash-day': dashDay = el.dataset.date && el.dataset.date !== dashDay ? el.dataset.date : null; render(); break;
+    case 'slide': {
+      const step = +el.dataset.step;
+      slideStart = step ? addDaysStr(slideStart || mondayOf(dateStr(new Date())), step) : mondayOf(dateStr(new Date()));
+      render(); break;
+    }
     case 'cal-today': calSel = calMonth = null; render(); break;
     case 'cal-move': {
       const [y, m] = calMonth.split('-').map(Number);
@@ -2126,6 +2180,13 @@ document.addEventListener('click', async (e) => {
       break;
     }
   }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]')) return;
+  const box = $('.quick-add input[name=title]');
+  if (box) { e.preventDefault(); box.focus(); }
 });
 
 document.addEventListener('input', (e) => {

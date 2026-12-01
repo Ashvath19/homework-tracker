@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Homework Tracker</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -14,29 +11,24 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Homework">
-  <meta name="theme-color" content="#2747d0">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar">
-      <h1 class="brand"><span class="hl">Homework</span></h1>
-      <nav>
+    <header class="topbar">
+      <a href="#/" class="brand">Homework</a>
+      <nav class="topnav" aria-label="Pages">
         <a href="#/" class="nav-link" data-route="/">Dashboard</a>
-        <div class="nav-section">
-          <span>Classes</span>
-          <button class="icon-btn" data-action="new-class" title="Add class">+</button>
-        </div>
-        <div id="class-list"></div>
-      </nav>
-      <div class="sidebar-footer">
+        <a href="#/classes" class="nav-link" data-route="/classes">Classes</a>
+        <a href="#/calendar" class="nav-link" data-route="/calendar">Calendar</a>
         <a href="#/settings" class="nav-link" data-route="/settings">Settings</a>
-        <span id="sync-status" class="sync-status"></span>
-        <input type="file" id="import-file" accept="application/json" hidden>
-      </div>
-    </aside>
+      </nav>
+      <span id="sync-status" class="sync-status"></span>
+      <input type="file" id="import-file" accept="application/json" hidden>
+    </header>
 
     <main id="main"></main>
-    <aside id="cal" class="cal-panel" aria-label="Calendar" hidden></aside>
   </div>
 
   <div id="toast" class="toast" role="status"></div>
