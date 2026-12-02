@@ -67,8 +67,24 @@ export function courseMaterials(contents) {
   return out;
 }
 
+const COMMON = new Set(['quiz', 'test', 'exam', 'unit', 'chapter', 'review', 'study', 'guide', 'notes', 'with', 'from', 'this', 'that', 'will', 'your', 'have', 'over', 'about', 'class', 'period', 'tomorrow', 'today', 'next', 'week', 'friday', 'monday', 'tuesday', 'wednesday', 'thursday', 'part', 'final', 'midterm', 'summative', 'formative', 'assessment', 'take', 'home', 'online', 'paper']);
+const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '');
+const topicWords = (text) => new Set(text.toLowerCase().replace(/[^a-z ]+/g, ' ').split(' ')
+  .filter((w) => w.length >= 4 && !COMMON.has(w)).map(stem));
+
+export function byTopicWords(text, materials, className = '') {
+  const subject = topicWords(className);
+  const words = new Set([...topicWords(text)].filter((w) => !subject.has(w) && !(w.length >= 4 && [...subject].some((s) => s.startsWith(w)))));
+  if (!words.size) return [];
+  const has = (m, w) => topicWords(`${m.name} ${m.section}`).has(w);
+  // A word on most of the course page (often the subject itself, like "biology") says nothing.
+  const useful = [...words].filter((w) => materials.filter((m) => has(m, w)).length <= Math.max(3, materials.length * 0.4));
+  if (!useful.length) return [];
+  return materials.filter((m) => useful.some((w) => has(m, w)));
+}
+
 // Pick the materials for one quiz/test.
-export function studyFor(task, materials) {
+export function studyFor(task, materials, className = '') {
   const text = `${task.title} ${task.desc || ''}`.slice(0, 400);
   const scope = scopeOf(text);
   const isTest = task.tag === 'test';
@@ -90,6 +106,10 @@ export function studyFor(task, materials) {
       || (scope.units.has(m.secUnit) && !m.chapters.size)
       || [...m.sections].some((s) => scope.chapters.has(num(s.split('.')[0]))));
   }
+
+  // No chapter or section number ("Cell division test", "Bio test on mitosis"): match on the topic
+  // words in the title instead, against each file's name and the course section it sits in.
+  if (!picked.length) picked = byTopicWords(text, materials, className);
 
   // Also bring along the unit's general review material (videos, practice) that has no chapter
   // number, from the same course sections the matches came from.

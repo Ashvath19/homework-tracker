@@ -417,7 +417,7 @@ export async function diffLessonPlans(state, token, moodleUserId) {
     for (const id of new Set([...tasks.keys(), ...changedTasks.map((x) => x.id)])) {
       const t = latest(id);
       if (!t || t.classId !== cls.id || t.deleted || t.done || (t.tag !== 'quiz' && t.tag !== 'test')) continue;
-      const study = studyFor(t, materials);
+      const study = studyFor(t, materials, cls.name || '');
       if (JSON.stringify(study) !== JSON.stringify(t.study || [])) changedTasks.push({ ...t, study, updatedAt: now });
     }
   }
