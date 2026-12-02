@@ -19,6 +19,7 @@ export const K = {
   cred: (id) => `hw:cred:${id}`,             // passkey id → user id
   pkTicket: (t) => `hw:pk:${t}`,             // passkey challenge, between the two steps (5 min)
   feed: (kind, fp) => `hw:${kind}:${fp}`,    // Canvas/Schoology calendar link fingerprint → user id (logging in with it)
+  appKey: (h) => `hw:appkey:${h}`,           // Graphite Study app key hash → { uid, fp, id } (read-only access)
 };
 export const TZ = process.env.TIMEZONE || 'America/Los_Angeles';
 export const COLORS = ['#e5484d', '#f76b15', '#e2a336', '#30a46c', '#12a594', '#0090ff', '#8e4ec6', '#d6409f'];
@@ -62,6 +63,7 @@ export async function deleteUser(uid) {
   const p = await getProfile(uid);
   for (const c of p?.passkeys || []) await redis.del(K.cred(c.id));
   for (const kind of ['canvas', 'schoology']) if (p?.[kind]?.fp) await redis.del(K.feed(kind, p[kind].fp));
+  for (const a of p?.appKeys || []) await redis.del(K.appKey(a.hash));
   await redis.del(K.profile(uid), K.state(uid), K.subs(uid));
   await redis.srem(K.users, uid);
 }
@@ -86,7 +88,21 @@ export async function endSession(req, res) {
   if (sid) await redis.del(K.session(sid));
   res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
 }
-export async function currentUser(req) {
+// Graphite Study (the iPad/Mac study app) signs in with an app key instead of the cookie.
+// App keys are read-only: only routes that pass { allowAppKey: true } accept them.
+export const appKeyHash = (key) => crypto.createHash('sha256').update(String(key)).digest('hex');
+async function appKeyUser(req) {
+  const m = /^Bearer (gs_[\w-]{30,})$/.exec(String(req.headers.authorization || '').trim());
+  if (!m) return null;
+  const rec = await redis.get(K.appKey(appKeyHash(m[1])));
+  if (!rec?.uid) return null;
+  const profile = await getProfile(rec.uid);
+  if (!sessionFp(profile) || sessionFp(profile) !== rec.fp) return null; // Moodle key was replaced: app keys stop too
+  return rec.uid;
+}
+
+export async function currentUser(req, { allowAppKey = false } = {}) {
+  if (allowAppKey && !req.cookies?.[COOKIE]) return appKeyUser(req);
   const sid = req.cookies?.[COOKIE];
   if (!sid || !/^[\w-]{20,}$/.test(sid)) return null;
   const sess = await redis.get(K.session(sid));
@@ -103,9 +119,9 @@ export async function tooManyFailures(req, bucket, max) {
   return { blocked: (Number(await redis.get(key)) || 0) >= max, async record() { await redis.incr(key); await redis.expire(key, 3600); } };
 }
 // Returns the signed-in user's id, or sends 401 and returns null.
-export async function requireUser(req, res) {
+export async function requireUser(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
-  const uid = await currentUser(req);
+  const uid = await currentUser(req, opts);
   if (!uid) res.status(401).json({ error: 'login' });
   return uid;
 }

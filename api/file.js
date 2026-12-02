@@ -5,7 +5,7 @@ import { requireUser, getProfile, decrypt } from './_lib.js';
 import { MOODLE_BASE } from './_moodle.js';
 
 export default async function handler(req, res) {
-  const uid = await requireUser(req, res);
+  const uid = await requireUser(req, res, { allowAppKey: true }); // the study app downloads handouts too
   if (!uid) return;
   let url;
   try { url = new URL(String(req.query.u || '')); } catch { return res.status(400).send('Bad file address'); }

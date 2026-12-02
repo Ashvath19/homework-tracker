@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Match rush challenge</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    :root { --paper: #fbfaf7; --sheet: #fff; --ink: #161616; --ink2: #555; --rule: #e4e1da; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --paper: #0e0e0e; --sheet: #171717; --ink: #ededed; --ink2: #a3a3a3; --rule: #2a2a2a; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+      background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+    main { width: 100%; max-width: 440px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 24px; }
+    h1 { font-size: 26px; margin: 0 0 4px; }
+    p { color: var(--ink2); margin: 8px 0; }
+    ul { padding-left: 18px; color: var(--ink2); }
+    a.btn { display: inline-block; margin-top: 12px; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--paper);
+      text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="head">Match rush challenge</h1>
+    <p id="sub">Open this link on an iPad, iPhone or Mac with Graphite Study.</p>
+    <ul id="terms"></ul>
+    <a class="btn" id="open" href="#">Open in Graphite Study</a>
+    <p style="font-size:13px">Don't have it? Graphite Study turns class handouts into flashcards, quizzes and practice tests.</p>
+  </main>
+  <script>
+    // The challenge is after the # in the link, so it never reaches this server. This page just shows it
+    // and hands it to the app.
+    (function () {
+      const data = location.hash.slice(1);
+      if (!/^[\w-]{20,6000}$/.test(data)) { document.getElementById('sub').textContent = 'This challenge link is incomplete.'; document.getElementById('open').remove(); return; }
+      const appLink = 'graphitestudy://match?d=' + data;
+      document.getElementById('open').href = appLink;
+      try {
+        const b = data.replace(/-/g, '+').replace(/_/g, '/');
+        const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + '==='.slice((b.length + 3) % 4)), (ch) => ch.charCodeAt(0))));
+        document.getElementById('head').textContent = 'Beat ' + Number(c.seconds).toFixed(1) + ' seconds';
+        document.getElementById('sub').textContent = 'Match these ' + String(c.title || '') + ' terms with their definitions:';
+        const ul = document.getElementById('terms');
+        for (const t of (c.terms || []).slice(0, 8)) { const li = document.createElement('li'); li.textContent = String(t); ul.appendChild(li); }
+      } catch { /* still offer the button */ }
+      location.href = appLink;
+    })();
+  </script>
+</body>
+</html>

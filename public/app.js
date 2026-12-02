@@ -1718,6 +1718,12 @@ function renderSettings() {
       <p>Send a friend the link. VCS students log in with their Moodle key, students at Canvas or Schoology schools with their calendar link, and anyone else can log their own homework. Everyone only sees their own list.</p>
       <div class="row"><button class="btn" data-action="share">Share the link</button></div>
     </section>` : ''}
+    ${ONLINE && me ? `<section class="card"><h3>Graphite Study</h3>
+      <p>Graphite Study is an iPad and Mac app that turns your handouts and slides into study guides, flashcards, quizzes and practice tests. Connect it with an app key: it can read your homework and its files, but it can't change anything.</p>
+      <div class="row"><button class="primary" data-action="app-key">Connect Graphite Study</button></div>
+      <div id="app-key"></div>
+      <div id="app-keys"></div>
+    </section>` : ''}
     <section class="card"><h3>About</h3>
       <p>Made by a student. The code is open on GitHub, and you can report a problem or ask for a feature there.</p>
       <div class="row">
@@ -1747,8 +1753,22 @@ function renderSettings() {
     </section>` : ''}`;
 
   if (ONLINE && pushSupported && vapidKey && !(iOS && !installed)) refreshPushState();
+  if (ONLINE && me) loadAppKeys();
   const drag = document.querySelector('.sgy-bookmark');
   if (drag) sgyBookmark().then((href) => { drag.href = href; drag.removeAttribute('data-action'); }).catch(() => {});
+}
+
+// ---------- Graphite Study app keys ----------
+let newAppKey = null; // shown once, right after it's made
+function appKeysList(keys) {
+  const el = $('#app-keys');
+  if (!el) return;
+  el.innerHTML = keys.length ? `<p class="hint">Connected app keys:</p>${keys.map((k) => `
+    <div class="row"><span>Made ${esc(new Date(k.createdAt).toLocaleDateString())}</span>
+      <button class="link-btn" data-action="app-key-off" data-id="${esc(k.id)}">Turn off</button></div>`).join('')}` : '';
+}
+async function loadAppKeys() {
+  try { appKeysList((await api('GET', '/api/app?action=keys')).keys); } catch { /* card just stays without the list */ }
 }
 
 async function refreshPushState() {
@@ -2194,6 +2214,28 @@ document.addEventListener('click', async (e) => {
         commit();
         toast(el.dataset.day ? `${c.name}: ${el.dataset.day}` : `${c.name}: every day`);
       }
+      break;
+    }
+    case 'app-key': {
+      try {
+        const r = await api('POST', '/api/app?action=key');
+        newAppKey = r.key;
+        $('#app-key').innerHTML = `
+          <div class="row"><a class="primary" href="${esc(r.connectUrl)}">Open in Graphite Study</a>
+            <button class="btn" data-action="copy-app-key">Copy app key</button></div>
+          <p class="hint">On this iPad or Mac, tap Open. On another device, copy the key into Graphite Study → Settings → Homework tracker. The key is only shown now.</p>`;
+        appKeysList(r.keys);
+      } catch (err) { toast(err.message); }
+      break;
+    }
+    case 'copy-app-key': {
+      try { await navigator.clipboard.writeText(newAppKey || ''); toast('Copied. Paste it in Graphite Study.'); }
+      catch { toast("Couldn't copy. Use Open in Graphite Study instead."); }
+      break;
+    }
+    case 'app-key-off': {
+      try { appKeysList((await api('DELETE', `/api/app?action=key&id=${encodeURIComponent(el.dataset.id)}`)).keys); toast('That app key is off.'); }
+      catch (err) { toast(err.message); }
       break;
     }
     case 'link-device': {
