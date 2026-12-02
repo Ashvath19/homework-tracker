@@ -376,12 +376,15 @@ export async function diffLessonPlans(state, token, moodleUserId) {
           const existing = tasks.get(id);
           if (existing) {
             if (existing.deleted) continue;
+            if (existing.tag === 'test' && guessTag('lesson', text) === 'review') { // tagged before review sheets had their own tag
+              changedTasks.push({ ...latest(id), tag: 'review', updatedAt: now });
+            }
             if (JSON.stringify(existing.files || []) !== JSON.stringify(files) || (existing.desc || '') !== desc) {
-              changedTasks.push({ ...existing, files, desc, link, lessonUrl: existing.url, lessonTitle: existing.chapter, updatedAt: now });
+              changedTasks.push({ ...latest(id), files, desc, link, lessonUrl: existing.url, lessonTitle: existing.chapter, updatedAt: now });
             }
             if (existing.dueAuto === false || fixedDue) continue;
             if (existing.due !== nextDates[ab] || existing.lpDates?.join() !== nextDates.join()) {
-              changedTasks.push({ ...existing, lpDates: nextDates, due: nextDates[ab], dueEstimated: estimated, updatedAt: now });
+              changedTasks.push({ ...latest(id), lpDates: nextDates, due: nextDates[ab], dueEstimated: estimated, updatedAt: now });
             }
             continue;
           }

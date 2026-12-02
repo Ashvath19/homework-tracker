@@ -40,6 +40,7 @@ export async function fetchTimeline(token, fromSec) {
 
 export function guessTag(modname, title) {
   const t = title.toLowerCase();
+  if (/\breview\b/.test(t)) return 'review'; // "final review sheet" is homework to study, not the test itself
   if (/\b(test|exam|midterm|final)s?\b/.test(t)) return 'test';
   if (modname === 'quiz' || /\bquiz/.test(t)) return 'quiz';
   if (/\blab\b/.test(t)) return 'lab';
@@ -126,9 +127,10 @@ export async function diffWithMoodle(state, token) {
       const reopened = existing.done && existing.doneBy === 'moodle'; // it came back, so it isn't finished
       const renamedByYou = existing.title !== existing.moodleTitle;
       const infoChanged = d && (existing.desc !== info.desc || JSON.stringify(existing.files || []) !== JSON.stringify(info.files));
-      if (existing.due !== due || existing.moodleTitle !== title || existing.url !== url || reopened || infoChanged || !existing.cmid) {
+      const retag = existing.tag === 'test' && guessTag(ev.modulename, title) === 'review'; // tagged before review sheets had their own tag
+      if (existing.due !== due || existing.moodleTitle !== title || existing.url !== url || reopened || infoChanged || !existing.cmid || retag) {
         changedTasks.push({
-          ...existing, due, dueAt: ev.timesort, url, moodleTitle: title, ...(d ? info : { cmid: info.cmid }),
+          ...existing, ...(retag ? { tag: 'review' } : {}), due, dueAt: ev.timesort, url, moodleTitle: title, ...(d ? info : { cmid: info.cmid }),
           title: renamedByYou ? existing.title : title,
           ...(reopened ? { done: false, doneAt: null, doneBy: null } : {}),
           updatedAt: now,

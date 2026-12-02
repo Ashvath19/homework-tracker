@@ -11,7 +11,7 @@ import { diffWithMoodle } from './_moodle.js';
 import { fetchFeed, diffWithFeed, feedKinds, FEEDS } from './_feeds.js';
 import { diffLessonPlans, LP_VERSION } from './_lessons.js';
 
-const ICONS = { homework: '📄', reading: '📖', essay: '✍️', lab: '🧪', project: '🛠️', quiz: '❓', test: '🚨' };
+const ICONS = { homework: '📄', reading: '📖', essay: '✍️', lab: '🧪', review: '📝', project: '🛠️', quiz: '❓', test: '🚨' };
 const CRON_LOCK = 'hw:cron:last';
 const CRON_GAP_MIN = 100; // a bit under 2 hours, so a slightly early run still counts
 

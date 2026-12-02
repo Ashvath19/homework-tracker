@@ -13,6 +13,7 @@ const TAGS = {
   essay:    { label: 'Essay',    icon: '✍️' },
   lab:      { label: 'Lab',      icon: '🧪' },
   project:  { label: 'Project',  icon: '🛠️' },
+  review:   { label: 'Review',   icon: '📝' },
   quiz:     { label: 'Quiz',     icon: '❓', big: true },
   test:     { label: 'Test',     icon: '🚨', big: true },
 };
