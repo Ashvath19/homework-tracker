@@ -22,8 +22,9 @@ export function nextClassDay(d, letter) {
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const MONTH_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.?';
 const LOOKBACK_DAYS = 10;
-export const LP_VERSION = 5; // 2: files, descriptions, lesson-plan links. 3: borrow matching links
+export const LP_VERSION = 6; // 2: files, descriptions, lesson-plan links. 3: borrow matching links. 6: reminders fold into the item above
 
+const dayDiff = (a, b) => (a && b ? (Date.parse(a) - Date.parse(b)) / 864e5 : 99);
 const pad = (n) => String(n).padStart(2, '0');
 const ymdOf = (y, m, d) => {
   const dt = new Date(Date.UTC(y, m, d));
@@ -113,10 +114,11 @@ export function extractHomework(html, baseUrl = '') {
   const out = [];
   let inHw = false;
   let last = null; // the item a following link-only line belongs to
+  let prev = null; // the last homework item in this list, for reminder lines that follow it
   const add = (text, links) => {
     text = text.length > 200 ? `${text.slice(0, 197)}…` : text;
     if (out.some((o) => o.text === text)) { last = null; return; }
-    last = { text, links: links.map(resolve).filter(Boolean) };
+    last = prev = { text, links: links.map(resolve).filter(Boolean), notes: [] };
     out.push(last);
   };
 
@@ -127,7 +129,7 @@ export function extractHomework(html, baseUrl = '') {
     const hw = l.text.match(/^(home\s*work|hw)\s*(?:assignments?)?\s*[:\-–]?\s*(.*)$/i);
     if (hw && (l.heading || l.text.length < 40 || /^(home\s*work|hw)\s*:/i.test(l.text))) {
       inHw = true;
-      last = null;
+      last = prev = null;
       if (hw[2] && !FILLER.test(hw[2])) add(hw[2], l.links);
       continue;
     }
@@ -141,9 +143,12 @@ export function extractHomework(html, baseUrl = '') {
     if (inHw) {
       if (FILLER.test(l.text) || NOT_HOMEWORK.test(l.text) || l.text.length < 3) continue;
       if (/^(lesson plans?|homework|class ?work)( and| &)? .{0,30}subject to change/i.test(l.text)) continue;
+      // "Remember, you need to PRINT your gel" under "Complete your PTC Genetics Lab" is a note on the lab
+      if (prev && isReminder(l.text, prev.text)) { prev.notes.push(l.text); prev.links.push(...l.links.map(resolve).filter(Boolean)); continue; }
       add(l.text, l.links);
       continue;
     }
+    if (!inHw) prev = null;
     if (DUE_RE.test(l.text)) {
       add(l.text, l.links);
       continue;
@@ -161,6 +166,17 @@ export function extractHomework(html, baseUrl = '') {
     if (match) it.links.push(...match.links);
   }
   return items;
+}
+
+// A line that adds to the homework above it instead of being its own homework.
+const REMINDER = /^(remember|reminder|note|n\.?b\.?|make sure|be sure|don'?t forget|do not forget|also[,:]|including|\()/i;
+const MUST = /^(you (will )?(need|must|have) to|you should|this (includes|means|is))\b/i;
+function isReminder(text, above) {
+  if (REMINDER.test(text)) return true;
+  if (!MUST.test(text)) return false;
+  const filler = new Set(['you', 'need', 'must', 'have', 'should', 'will', 'this', 'that', 'includes', 'means', 'all', 'are']);
+  const mine = new Set(words(text).filter((w) => !filler.has(w)));
+  return words(above).some((w) => mine.has(w)); // "You need to complete the whole lab" + "...Genetics Lab"
 }
 
 const GENERIC = new Set(['complete', 'finish', 'class', 'next', 'from', 'with', 'this', 'that', 'your', 'have', 'will', 'today', 'students', 'homework', 'read', 'page', 'pages', 'work', 'quiz', 'test', 'study', 'turn', 'here', 'answer']);
@@ -344,12 +360,14 @@ export async function diffLessonPlans(state, token, moodleUserId) {
           .map((t) => t.moodleTitle || t.title);
 
         const seen = new Set();
-        for (const { text: rawText, links } of items) {
+        const openLessonItems = () => [...new Map([...tasks.values(), ...changedTasks].map((t) => [t.id, latest(t.id)])).values()]
+          .filter((t) => t.source === 'lesson' && t.classId === cls.id && !t.deleted && !t.done && !seen.has(t.id));
+        for (const { text: rawText, links, notes = [] } of items) {
           const text = titleWithoutDue(rawText);
           const { files, desc: linkedDesc } = await resolveLinks(links);
           // only show the original line as instructions if it says more than the title + due date
           const extra = rawText.replace(text, '').replace(/[(\[]?\s*\bdue\b[\s\S]*$/i, '').trim();
-          const desc = linkedDesc || (extra.length > 10 ? rawText : '');
+          const desc = [linkedDesc || (extra.length > 10 ? rawText : ''), ...notes].filter(Boolean).join('\n');
           const link = files[0]?.url || null;
           const id = prefix + hash(text);
           if (seen.has(id)) continue;
@@ -370,6 +388,8 @@ export async function diffLessonPlans(state, token, moodleUserId) {
           const due = fixedDue || nextDates[ab];
           if (due < today) continue; // already past — you've handled it
           if (isSameAsAssignment(text, assignmentNames)) continue; // already a Moodle assignment
+          // another day's lesson plan already listed it ("Ch. 6 Test" and "12/2 - 12/3 Ch. 6 Test")
+          if (openLessonItems().some((o) => Math.abs(dayDiff(o.due, due)) <= 7 && isSameAsAssignment(text, [o.title]))) continue;
           const t = {
             id, source: 'lesson', classId: cls.id, title: text, moodleTitle: text, tag: guessTag('lesson', text),
             due, lpDates: fixedDue ? null : nextDates, dueAuto: true, dueEstimated: !fixedDue && estimated,
@@ -385,6 +405,20 @@ export async function diffLessonPlans(state, token, moodleUserId) {
             changedTasks.push({ ...t, deleted: true, updatedAt: now });
           }
         }
+      }
+    }
+
+    // Duplicates saved before we caught them: the same homework from two class days.
+    // Keep the later due date (that's the test day itself), else the shorter title.
+    {
+      const open = [...new Set([...tasks.keys(), ...changedTasks.map((x) => x.id)])].map(latest)
+        .filter((t) => t && t.source === 'lesson' && t.classId === cls.id && !t.deleted && !t.done && t.title === t.moodleTitle)
+        .sort((a, b) => (b.due || '').localeCompare(a.due || '') || a.title.length - b.title.length);
+      const kept = [];
+      for (const t of open) {
+        if (kept.some((k) => Math.abs(dayDiff(k.due, t.due)) <= 7 && (isSameAsAssignment(t.title, [k.title]) || isSameAsAssignment(k.title, [t.title])))) {
+          changedTasks.push({ ...t, deleted: true, updatedAt: now });
+        } else kept.push(t);
       }
     }
 
