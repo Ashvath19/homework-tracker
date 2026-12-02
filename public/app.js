@@ -970,7 +970,7 @@ const artById = (id) => ART.find((a) => a.id === id) || ART[0];
 // [background, text, accent]. modes: which of light/dark it has ('light' = always light, 'dark' = always dark).
 const LOOKS = [
   { id: 'minimal', name: 'Minimalist', pv: ['#ffffff', '#111111', '#111111'], modes: 'both' },
-  { id: 'neo', name: 'Neo-minimalist', pv: ['#f6f4ee', '#111111', '#35276b'], modes: 'both' },
+  { id: 'neo', name: 'Neo-minimalist', pv: ['#f6f4ee', '#111111', '#0f766e'], modes: 'both' },
   { id: 'paper', name: 'Paper', pv: ['#f6efdf', '#2b2520', '#2a4b8d'], modes: 'light', serif: true },
   { id: 'soft', name: 'Soft', pv: ['#f2f3f6', '#1f2430', '#6070ff'], modes: 'both' },
   { id: 'midnight', name: 'Midnight', pv: ['#000000', '#f5f5f7', '#7aa2ff'], modes: 'dark' },
