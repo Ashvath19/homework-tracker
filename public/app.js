@@ -2217,6 +2217,19 @@ document.addEventListener('click', async (e) => {
   }
 });
 
+// The add bar opens (class, type, date) when you tap into it and stays open until you tap somewhere
+// else. It used to close the moment focus left the text box, and on phones focus leaves for a split
+// second when you tap the class picker, so the picker vanished under your finger.
+document.addEventListener('focusin', (e) => { e.target.closest?.('.quick-add')?.classList.add('open'); });
+document.addEventListener('pointerdown', (e) => {
+  const bar = document.querySelector('.quick-add.open');
+  if (bar && !bar.contains(e.target)) bar.classList.remove('open');
+});
+document.addEventListener('keydown', (e) => {
+  const bar = e.target.closest?.('.quick-add.open');
+  if (e.key === 'Escape' && bar) { bar.classList.remove('open'); document.activeElement?.blur(); }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]')) return;

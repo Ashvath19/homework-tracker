@@ -170,8 +170,8 @@ input:focus, select:focus, textarea:focus { outline: 1.5px solid var(--ink); out
 .quick-add input[name=title] { flex: 1 1 200px; border: none; background: none; font-size: 15px; padding: 7px 0; outline: none; }
 .qa-key { font: 12px ui-monospace, "SF Mono", Menlo, monospace; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 7px; color: var(--ink-3); margin-right: 8px; }
 .qa-more { display: none; flex: 1 1 100%; gap: 8px; flex-wrap: wrap; align-items: center; padding: 4px 0 2px; }
-.quick-add:focus-within .qa-more, .quick-add.open .qa-more { display: flex; }
-.quick-add:focus-within .qa-key { display: none; }
+.quick-add.open .qa-more { display: flex; }
+.quick-add.open .qa-key { display: none; }
 .qa-more select { flex: 1 1 140px; max-width: 220px; }
 .qa-more input[type=date] { flex: none; }
 .qa-more .primary { margin-left: auto; }
