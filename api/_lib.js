@@ -19,7 +19,7 @@ export const K = {
   cred: (id) => `hw:cred:${id}`,             // passkey id → user id
   pkTicket: (t) => `hw:pk:${t}`,             // passkey challenge, between the two steps (5 min)
   feed: (kind, fp) => `hw:${kind}:${fp}`,    // Canvas/Schoology calendar link fingerprint → user id (logging in with it)
-  appKey: (h) => `hw:appkey:${h}`,           // Graphite Study app key hash → { uid, fp, id } (read-only access)
+  appKey: (h) => `hw:appkey:${h}`,           // Nova app key hash → { uid, fp, id } (read-only access)
 };
 export const TZ = process.env.TIMEZONE || 'America/Los_Angeles';
 export const COLORS = ['#e5484d', '#f76b15', '#e2a336', '#30a46c', '#12a594', '#0090ff', '#8e4ec6', '#d6409f'];
@@ -88,7 +88,7 @@ export async function endSession(req, res) {
   if (sid) await redis.del(K.session(sid));
   res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
 }
-// Graphite Study (the iPad/Mac study app) signs in with an app key instead of the cookie.
+// Nova (the iPad/Mac study app) signs in with an app key instead of the cookie.
 // App keys are read-only: only routes that pass { allowAppKey: true } accept them.
 export const appKeyHash = (key) => crypto.createHash('sha256').update(String(key)).digest('hex');
 async function appKeyUser(req) {

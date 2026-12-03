@@ -1719,9 +1719,9 @@ function renderSettings() {
       <p>Send a friend the link. VCS students log in with their Moodle key, students at Canvas or Schoology schools with their calendar link, and anyone else can log their own homework. Everyone only sees their own list.</p>
       <div class="row"><button class="btn" data-action="share">Share the link</button></div>
     </section>` : ''}
-    ${ONLINE && me ? `<section class="card"><h3>Graphite Study</h3>
-      <p>Graphite Study is an iPad and Mac app that turns your handouts and slides into study guides, flashcards, quizzes and practice tests. Connect it with an app key: it can read your homework and its files, but it can't change anything.</p>
-      <div class="row"><button class="primary" data-action="app-key">Connect Graphite Study</button></div>
+    ${ONLINE && me ? `<section class="card"><h3>Nova</h3>
+      <p>Nova is an iPad and Mac app that turns your handouts and slides into study guides, flashcards, quizzes and practice tests. Connect it with an app key: it can read your homework and its files, but it can't change anything.</p>
+      <div class="row"><button class="primary" data-action="app-key">Connect Nova</button></div>
       <div id="app-key"></div>
       <div id="app-keys"></div>
     </section>` : ''}
@@ -1759,7 +1759,7 @@ function renderSettings() {
   if (drag) sgyBookmark().then((href) => { drag.href = href; drag.removeAttribute('data-action'); }).catch(() => {});
 }
 
-// ---------- Graphite Study app keys ----------
+// ---------- Nova app keys ----------
 let newAppKey = null; // shown once, right after it's made
 function appKeysList(keys) {
   const el = $('#app-keys');
@@ -2223,16 +2223,16 @@ document.addEventListener('click', async (e) => {
         const r = await api('POST', '/api/app?action=key');
         newAppKey = r.key;
         $('#app-key').innerHTML = `
-          <div class="row"><a class="primary" href="${esc(r.connectUrl)}">Open in Graphite Study</a>
+          <div class="row"><a class="primary" href="${esc(r.connectUrl)}">Open in Nova</a>
             <button class="btn" data-action="copy-app-key">Copy app key</button></div>
-          <p class="hint">On this iPad or Mac, tap Open. On another device, copy the key into Graphite Study → Settings → Homework tracker. The key is only shown now.</p>`;
+          <p class="hint">On this iPad or Mac, tap Open. On another device, copy the key into Nova → Settings → Homework tracker. The key is only shown now.</p>`;
         appKeysList(r.keys);
       } catch (err) { toast(err.message); }
       break;
     }
     case 'copy-app-key': {
-      try { await navigator.clipboard.writeText(newAppKey || ''); toast('Copied. Paste it in Graphite Study.'); }
-      catch { toast("Couldn't copy. Use Open in Graphite Study instead."); }
+      try { await navigator.clipboard.writeText(newAppKey || ''); toast('Copied. Paste it in Nova.'); }
+      catch { toast("Couldn't copy. Use Open in Nova instead."); }
       break;
     }
     case 'app-key-off': {

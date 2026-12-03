@@ -1,4 +1,4 @@
-// Graphite Study (the iPad/Mac study app) connection.
+// Nova (the iPad/Mac study app) connection.
 // GET    /api/app?action=homework   → your classes + homework with attached files   (app key or login)
 // GET    /api/app?action=keys       → the app keys you've made                       (login only)
 // POST   /api/app?action=key        → make a new app key (shown once)                (login only)
