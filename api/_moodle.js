@@ -127,10 +127,11 @@ export async function diffWithMoodle(state, token) {
       const reopened = existing.done && existing.doneBy === 'moodle'; // it came back, so it isn't finished
       const renamedByYou = existing.title !== existing.moodleTitle;
       const infoChanged = d && (existing.desc !== info.desc || JSON.stringify(existing.files || []) !== JSON.stringify(info.files));
-      const retag = existing.tag === 'test' && guessTag(ev.modulename, title) === 'review'; // tagged before review sheets had their own tag
-      if (existing.due !== due || existing.moodleTitle !== title || existing.url !== url || reopened || infoChanged || !existing.cmid || retag) {
+      const retag = !existing.tagByYou && existing.tag === 'test' && guessTag(ev.modulename, title) === 'review'; // tagged before review sheets had their own tag
+      const newDue = existing.dueAuto === false ? existing.due : due; // you changed the date yourself: keep yours
+      if (existing.due !== newDue || existing.moodleTitle !== title || existing.url !== url || reopened || infoChanged || !existing.cmid || retag) {
         changedTasks.push({
-          ...existing, ...(retag ? { tag: 'review' } : {}), due, dueAt: ev.timesort, url, moodleTitle: title, ...(d ? info : { cmid: info.cmid }),
+          ...existing, ...(retag ? { tag: 'review' } : {}), due: newDue, dueAt: ev.timesort, url, moodleTitle: title, ...(d ? info : { cmid: info.cmid }),
           title: renamedByYou ? existing.title : title,
           ...(reopened ? { done: false, doneAt: null, doneBy: null } : {}),
           updatedAt: now,

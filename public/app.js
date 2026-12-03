@@ -1902,6 +1902,7 @@ $('#task-dialog').addEventListener('close', () => {
     const f = $('#task-form');
     t.title = f.title.value.trim() || t.title;
     t.classId = f.classId.value;
+    if (f.tag.value !== (t.tag || 'homework')) t.tagByYou = true; // sync won't retag it
     t.tag = f.tag.value;
     if (f.due.value !== (t.due || '')) t.dueAuto = false; // you picked a date; sync won't move it
     t.due = f.due.value;

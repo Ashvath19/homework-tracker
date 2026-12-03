@@ -446,9 +446,10 @@ export function diffWithFeed(kind, state, feed, todayYmd, { classFeeds = [], cla
       const renamedByYou = existing.title !== existing[titleKey];
       // Sitting in the catch-all class (from before its real class was known)? Move it to its class.
       const move = existing.classId === fallbackId && cls.id !== fallbackId;
-      if (migrated || existing.due !== a.due || existing[titleKey] !== a.title || existing.url !== a.url || existing.desc !== a.desc || reopened || move) {
+      const newDue = existing.dueAuto === false ? existing.due : a.due; // you changed the date yourself: keep yours
+      if (migrated || existing.due !== newDue || existing[titleKey] !== a.title || existing.url !== a.url || existing.desc !== a.desc || reopened || move) {
         changedTasks.push({
-          ...existing, due: a.due, dueAt: a.dueAt, url: a.url, desc: a.desc, [titleKey]: a.title,
+          ...existing, due: newDue, dueAt: a.dueAt, url: a.url, desc: a.desc, [titleKey]: a.title,
           ...(move ? { classId: cls.id } : {}),
           title: renamedByYou ? existing.title : a.title,
           ...(reopened ? { done: false, doneAt: null, doneBy: null } : {}),

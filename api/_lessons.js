@@ -376,7 +376,7 @@ export async function diffLessonPlans(state, token, moodleUserId) {
           const existing = tasks.get(id);
           if (existing) {
             if (existing.deleted) continue;
-            if (existing.tag === 'test' && guessTag('lesson', text) === 'review') { // tagged before review sheets had their own tag
+            if (!existing.tagByYou && existing.tag === 'test' && guessTag('lesson', text) === 'review') { // tagged before review sheets had their own tag
               changedTasks.push({ ...latest(id), tag: 'review', updatedAt: now });
             }
             if (JSON.stringify(existing.files || []) !== JSON.stringify(files) || (existing.desc || '') !== desc) {
@@ -415,7 +415,8 @@ export async function diffLessonPlans(state, token, moodleUserId) {
     // Keep the later due date (that's the test day itself), else the shorter title.
     {
       const open = [...new Set([...tasks.keys(), ...changedTasks.map((x) => x.id)])].map(latest)
-        .filter((t) => t && t.source === 'lesson' && t.classId === cls.id && !t.deleted && !t.done && t.title === t.moodleTitle)
+        .filter((t) => t && t.source === 'lesson' && t.classId === cls.id && !t.deleted && !t.done && t.title === t.moodleTitle
+          && t.dueAuto !== false && !t.tagByYou && !t.notes) // never remove one you've edited
         .sort((a, b) => (b.due || '').localeCompare(a.due || '') || a.title.length - b.title.length);
       const kept = [];
       for (const t of open) {
