@@ -1,11 +1,11 @@
 // POST /api/sync             → check Moodle now (you: just your account; scheduler: everyone,
-//                                then the 6pm "due tomorrow" reminder once it's 6pm or later)
+//                                then each person's "due today" / "due tomorrow" reminders at the times they picked)
 // POST /api/sync?mode=remind → only the reminder (scheduler only)
 // POST /api/sync?force=1     → scheduler: run even if another run happened in the last ~2 hours
 import { waitUntil } from '@vercel/functions';
 import {
   redis, K, getState, putState, mergeState, getProfile, saveProfile, currentUser, isCron,
-  decrypt, sendPush, ymd, addDays, dueLabel, TZ,
+  decrypt, sendPush, ymd, addDays, dueLabel, TZ, alertPrefs,
 } from './_lib.js';
 import { diffWithMoodle } from './_moodle.js';
 import { fetchFeed, diffWithFeed, feedKinds, FEEDS } from './_feeds.js';
@@ -28,7 +28,7 @@ async function runAll(mode) {
       const r = {};
       try { if (mode === 'sync') r.sync = await syncUser(uid, { notify: true }); }
       catch (e) { r.sync = { error: String(e.message || e) }; }
-      try { r.remind = await remindUser(uid); } // does nothing before 6pm or if already sent today
+      try { r.remind = await remindUser(uid); } // each person's reminders when it's their time, once a day
       catch (e) { r.remind = { error: String(e.message || e) }; }
       results.push(r);
     }
@@ -46,7 +46,13 @@ export default async function handler(req, res) {
     // call in each ~2-hour window does anything, so they never double-check or double-notify.
     if (mode === 'sync') {
       const fresh = await redis.set(CRON_LOCK, Date.now(), { nx: true, ex: CRON_GAP_MIN * 60 });
-      if (!fresh && !req.query.force) return res.status(200).json({ ok: true, skipped: 'checked recently' });
+      if (!fresh && !req.query.force) {
+        // checked Moodle recently, but reminders still go out on time if the scheduler calls hourly
+        // (one reminder pass per ~20 minutes, so two schedulers calling together never double-send)
+        if (!(await redis.set('hw:cron:remind', Date.now(), { nx: true, ex: 20 * 60 }))) return res.status(200).json({ ok: true, skipped: 'checked recently' });
+        waitUntil(runAll('remind').then((r) => console.log('scheduled run', 'remind', JSON.stringify(r))));
+        return res.status(202).json({ ok: true, skipped: 'checked recently', started: 'remind' });
+      }
       if (!fresh) await redis.set(CRON_LOCK, Date.now(), { ex: CRON_GAP_MIN * 60 });
     }
     // Reply right away and keep working in the background: checking everyone takes longer than
@@ -134,7 +140,7 @@ async function finishSync(uid, diff, notify) {
   await putState(uid, merged);
 
   // don't spam on the very first sync, when *everything* is new
-  if (notify && newTasks.length && !firstSync) {
+  if (notify && newTasks.length && !firstSync && alertPrefs(await getProfile(uid)).newWork) {
     const className = (id) => merged.classes.find((c) => c.id === id)?.name || 'class';
     if (newTasks.length === 1) {
       const t = newTasks[0];
@@ -148,32 +154,46 @@ async function finishSync(uid, diff, notify) {
   return { checked: eventCount, changed: changedTasks.length, added: newTasks.length };
 }
 
-const REMIND_HOUR = 18; // 6pm school time
-
+// Morning: what's due today. Evening: what's due tomorrow. Each at most once a day, on the first
+// scheduled run at or after the hour you picked. A morning alert more than 4 hours late is skipped,
+// so a missed run never sends "due today" at night.
 async function remindUser(uid) {
   const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-  if (hour < REMIND_HOUR) return { skipped: `too early (${hour}:00)` };
+  const prefs = alertPrefs(await getProfile(uid));
+  const morningOpen = prefs.morning !== null && hour >= prefs.morning && hour < prefs.morning + 4;
+  const eveningOpen = prefs.evening !== null && hour >= prefs.evening;
+  if (!morningOpen && !eveningOpen) return { skipped: 'not time yet', hour };
+
   const s = await getState(uid);
   const today = ymd(new Date());
-  if (s.meta.lastRemind === today) return { skipped: 'already sent today' };
-  const tomorrow = addDays(today, 1);
   const liveClass = new Set(s.classes.filter((c) => !c.deleted).map((c) => c.id));
   const live = s.tasks.filter((t) => !t.deleted && !t.done && liveClass.has(t.classId));
-  const dueTomorrow = live.filter((t) => t.due === tomorrow);
   const overdue = live.filter((t) => t.due && t.due < today);
   const className = (id) => s.classes.find((c) => c.id === id)?.name || '';
+  const lines = (list) => {
+    const out = list.slice(0, 5).map((t) => `${ICONS[t.tag] || '📄'} ${className(t.classId)}: ${t.title}`);
+    if (list.length > 5) out.push(`+${list.length - 5} more`);
+    if (overdue.length) out.push(`⚠️ ${overdue.length} overdue`);
+    return out.join('\n');
+  };
 
-  let sent = 0;
-  if (dueTomorrow.length || overdue.length) {
-    const lines = dueTomorrow.slice(0, 5).map((t) => `${ICONS[t.tag] || '📄'} ${className(t.classId)}: ${t.title}`);
-    if (dueTomorrow.length > 5) lines.push(`+${dueTomorrow.length - 5} more`);
-    if (overdue.length) lines.push(`⚠️ ${overdue.length} overdue`);
-    sent = await sendPush(uid, {
-      title: dueTomorrow.length ? `${dueTomorrow.length} due tomorrow` : 'Overdue homework',
-      body: lines.join('\n'), url: '/', tag: 'remind',
-    });
+  const result = { hour };
+  if (morningOpen && s.meta.lastMorning !== today) {
+    const dueToday = live.filter((t) => t.due === today);
+    const sent = dueToday.length
+      ? await sendPush(uid, { title: `${dueToday.length} due today`, body: lines(dueToday), url: '/', tag: 'remind-today' })
+      : 0;
+    s.meta = { ...s.meta, lastMorning: today };
+    result.morning = { dueToday: dueToday.length, overdue: overdue.length, sent };
   }
-  s.meta = { ...s.meta, lastRemind: today };
-  await putState(uid, s);
-  return { dueTomorrow: dueTomorrow.length, overdue: overdue.length, sent };
+  if (eveningOpen && s.meta.lastRemind !== today) {
+    const dueTomorrow = live.filter((t) => t.due === addDays(today, 1));
+    const sent = dueTomorrow.length || overdue.length
+      ? await sendPush(uid, { title: dueTomorrow.length ? `${dueTomorrow.length} due tomorrow` : 'Overdue homework', body: lines(dueTomorrow), url: '/', tag: 'remind' })
+      : 0;
+    s.meta = { ...s.meta, lastRemind: today };
+    result.evening = { dueTomorrow: dueTomorrow.length, overdue: overdue.length, sent };
+  }
+  if (result.morning || result.evening) await putState(uid, s);
+  return result;
 }

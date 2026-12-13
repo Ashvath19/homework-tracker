@@ -2,10 +2,10 @@ name: Check Moodle
 
 # Backup only. cron-job.org calls /api/sync every 2 hours; GitHub often skips scheduled runs,
 # so it can't be the main scheduler. The site ignores any call within ~2 hours of the last one,
-# so this never doubles up. Each run also sends the 6pm reminder once it's 6pm or later.
+# so this never doubles up. Every run also sends the reminders people picked in Settings that are due.
 on:
   schedule:
-    - cron: '37 */2 * * *' # every 2 hours
+    - cron: '37 * * * *' # every hour: Moodle every ~2 hours, reminders each hour
   workflow_dispatch: # running it by hand always checks, even if the site checked recently
 
 jobs:

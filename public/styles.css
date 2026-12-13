@@ -261,6 +261,12 @@ details.completed summary { cursor: pointer; color: var(--ink-2); font-size: 13p
 .card p, .card ol { margin: 0 0 12px; }
 .card .row { margin-bottom: 12px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.alert-prefs { display: grid; gap: 2px; margin: 12px 0 6px; }
+.alert-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.alert-row span { display: grid; gap: 2px; }
+.alert-row small { font-size: 13px; color: var(--ink-2); }
+.alert-row select { width: auto; min-width: 96px; }
+.alert-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .hint { font-size: 14px; color: var(--ink-2); }
 .card details summary { cursor: pointer; margin: 4px 0 8px; }
 .field { flex: 1 1 240px; font-size: 14px; }

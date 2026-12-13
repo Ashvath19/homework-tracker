@@ -52,6 +52,14 @@ export function mergeState(a, b) {
   return { classes: list(a.classes, b.classes), tasks: list(a.tasks, b.tasks), meta: a.meta || {} };
 }
 
+// Alert settings (Settings → Notifications). morning/evening are an hour in school time, or null for off.
+export const ALERT_DEFAULTS = { newWork: true, morning: null, evening: 18 };
+export function alertPrefs(p) {
+  const a = p?.alerts || {};
+  const hour = (v, d) => (v === null ? null : Number.isInteger(v) && v >= 0 && v <= 23 ? v : d);
+  return { newWork: a.newWork !== false, morning: hour(a.morning, ALERT_DEFAULTS.morning), evening: hour(a.evening, ALERT_DEFAULTS.evening) };
+}
+
 // ---------- profiles ----------
 export async function getProfile(uid) {
   return (await redis.get(K.profile(uid))) || null;

@@ -1665,6 +1665,24 @@ function scheduleCard() {
     <div class="row"><a class="btn" href="#/setup">Change schedule</a></div>`;
 }
 
+// Which alerts you get, and when (saved on your account, so they apply to every device).
+const hourName = (h) => (h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`);
+function alertPrefsCard() {
+  const a = me.alerts || { newWork: true, morning: null, evening: 18 };
+  const pick = (key, hours) => `<select class="field" data-alert="${key}">
+      <option value="" ${a[key] === null ? 'selected' : ''}>Off</option>
+      ${hours.map((h) => `<option value="${h}" ${a[key] === h ? 'selected' : ''}>${hourName(h)}</option>`).join('')}
+    </select>`;
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  return `<div class="alert-prefs">
+      ${linked() ? `<label class="alert-row"><span><b>New homework</b><small>When something new shows up on ${srcName()}</small></span>
+        <input type="checkbox" data-alert="newWork" ${a.newWork ? 'checked' : ''}></label>` : ''}
+      <label class="alert-row"><span><b>Due today</b><small>A morning list of what's due that day</small></span>${pick('morning', range(5, 12))}</label>
+      <label class="alert-row"><span><b>Due tomorrow</b><small>An evening list of what's due the next day</small></span>${pick('evening', range(14, 22))}</label>
+    </div>
+    <p class="hint">These go to every device you've turned notifications on for. Each one comes on the site's first check after that time, so it can be up to an hour late.</p>`;
+}
+
 function renderSettings() {
   const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1684,7 +1702,7 @@ function renderSettings() {
       <button class="btn" data-action="push-test" id="push-test" hidden>Send a test</button>
       <button class="link-btn" data-action="push-off" id="push-off" hidden>Turn off on this device</button>
     </div>
-    <p class="hint">${linked() ? `You'll get a ping when new homework shows up on ${srcName()}, and a reminder at 6pm listing what's due tomorrow.` : `You'll get a reminder at 6pm listing what's due tomorrow.`}</p>`;
+    ${me ? alertPrefsCard() : ''}`;
 
   const moodleCard = !ONLINE ? `<p>Moodle sync only works on the website version.</p>` : `
     <p>Connected as <b>${esc(moodle.name || 'you')}</b>. ${meta.lastSync ? `Last checked ${ago(meta.lastSync)}${meta.lastCount != null ? `, ${meta.lastCount} upcoming item${meta.lastCount === 1 ? '' : 's'}` : ''}.` : 'Not checked yet.'}
@@ -2302,6 +2320,15 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.dataset.alert) {
+    const box = e.target.closest('.alert-prefs');
+    const val = (k) => { const el = box.querySelector(`[data-alert="${k}"]`); return el ? (el.value === '' ? null : Number(el.value)) : undefined; };
+    const nw = box.querySelector('[data-alert="newWork"]');
+    const alerts = { newWork: nw ? nw.checked : me.alerts?.newWork !== false, morning: val('morning'), evening: val('evening') };
+    try { const r = await api('PUT', '/api/account', { alerts }); me = { ...me, alerts: r.alerts }; toast('Saved'); }
+    catch (err) { toast(err.message); render(); }
+    return;
+  }
   if (e.target.dataset.sortTask) {
     const t = state.tasks.find((x) => x.id === e.target.dataset.sortTask);
     let classId = e.target.value;

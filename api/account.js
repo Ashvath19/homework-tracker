@@ -1,9 +1,10 @@
+// PUT    /api/account { alerts: { newWork, morning, evening } } → alert settings (hours 0-23 or null = off)
 // PUT    /api/account { name?, schedule? } → change the name the site calls you (null = back to your Moodle name),
 //                                           or your school schedule ("log your own" accounts)
 // PUT    /api/account { feed: link | null } → connect (or disconnect) a Canvas or Schoology calendar link
 // DELETE /api/account → permanently delete your account and all your data
 import crypto from 'node:crypto';
-import { redis, K, requireUser, deleteUser, endSession, startSession, sessionFp, getProfile, saveProfile, getState, putState, tooManyFailures, encrypt, fingerprint, mergeState } from './_lib.js';
+import { redis, K, requireUser, deleteUser, endSession, startSession, sessionFp, getProfile, saveProfile, getState, putState, tooManyFailures, encrypt, fingerprint, mergeState, alertPrefs } from './_lib.js';
 import { cleanName } from './_passkey.js';
 import { connectFeed, feedKindOf, feedKinds, FEEDS, feedInfo, cleanFeedUrl, fetchFeed, addMapClasses } from './_feeds.js';
 import { syncUser } from './sync.js';
@@ -25,6 +26,15 @@ export default async function handler(req, res) {
         p.name = name;
         p.nameSet = true; // logging in with Moodle again keeps the name you picked
       }
+    }
+    if (body.alerts !== undefined) {
+      const a = body.alerts || {};
+      const hour = (v) => (v === null || (Number.isInteger(v) && v >= 0 && v <= 23) ? v : undefined);
+      const morning = hour(a.morning), evening = hour(a.evening);
+      if (morning === undefined || evening === undefined || typeof a.newWork !== 'boolean') return res.status(400).json({ error: "Those alert settings don't look right." });
+      p.alerts = { newWork: a.newWork, morning, evening };
+      await saveProfile(uid, p);
+      return res.json({ ok: true, alerts: alertPrefs(p) });
     }
     if (body.schedule !== undefined) {
       if (p.moodle) return res.status(400).json({ error: 'Your schedule comes from the VCS calendar.' });
