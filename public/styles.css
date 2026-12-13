@@ -261,12 +261,20 @@ details.completed summary { cursor: pointer; color: var(--ink-2); font-size: 13p
 .card p, .card ol { margin: 0 0 12px; }
 .card .row { margin-bottom: 12px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.alert-prefs { display: grid; gap: 2px; margin: 12px 0 6px; }
-.alert-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
-.alert-row span { display: grid; gap: 2px; }
-.alert-row small { font-size: 13px; color: var(--ink-2); }
-.alert-row select { width: auto; min-width: 96px; }
-.alert-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+.alert-prefs { display: grid; margin: 12px 0 6px; }
+.alert-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.alert-name { display: grid; gap: 2px; flex: 1; cursor: pointer; }
+.alert-name small { font-size: 13px; color: var(--ink-2); }
+.alert-row .alert-time { width: 118px; flex: none; padding: 6px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.alert-time[hidden] { display: none; }
+/* an on/off switch */
+.switch-box { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0;
+  border-radius: 999px; background: var(--rule); cursor: pointer; transition: background .15s; }
+.switch-box::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.switch-box:checked { background: var(--accent); }
+.switch-box:checked::after { transform: translateX(18px); background: var(--on-accent); }
+.switch-box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .hint { font-size: 14px; color: var(--ink-2); }
 .card details summary { cursor: pointer; margin: 4px 0 8px; }
 .field { flex: 1 1 240px; font-size: 14px; }
@@ -294,6 +302,13 @@ body.locked main { max-width: none; display: grid; place-items: center; min-heig
 .login details ol, .login details ul { margin: 8px 0 6px; padding-left: 20px; line-height: 1.7; }
 .login details + details { margin-top: 6px; }
 .login .switch { margin-top: 6px; align-self: flex-start; }
+.code-strip { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 12px 14px; text-align: left;
+  font: inherit; color: var(--ink); background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 12px; cursor: pointer; }
+.code-strip:hover { background: var(--hover); }
+.code-strip span:nth-child(2) { display: grid; gap: 2px; flex: 1; font-size: 15px; }
+.code-strip small { font-size: 13px; color: var(--ink-2); }
+.code-strip-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 17px; }
+.code-strip-go { font-size: 24px; color: var(--ink-2); line-height: 1; }
 .login-form .code-input { font-size: 26px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
 .login .err { color: var(--red); margin: 10px 0 0; min-height: 1.4em; font-size: 14px; }
 

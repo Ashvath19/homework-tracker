@@ -154,14 +154,18 @@ async function finishSync(uid, diff, notify) {
   return { checked: eventCount, changed: changedTasks.length, added: newTasks.length };
 }
 
-// Morning: what's due today. Evening: what's due tomorrow. Each at most once a day, on the first
-// scheduled run at or after the hour you picked. A morning alert more than 4 hours late is skipped,
+// "Due today" and "due tomorrow" lists. Each at most once a day, on the first scheduled run at or
+// after the time you picked. A "due today" alert more than 4 hours late is skipped,
 // so a missed run never sends "due today" at night.
 async function remindUser(uid) {
-  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  const now = h * 60 + m; // minutes since midnight, school time
+  const mins = (t) => (t === null ? null : Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
   const prefs = alertPrefs(await getProfile(uid));
-  const morningOpen = prefs.morning !== null && hour >= prefs.morning && hour < prefs.morning + 4;
-  const eveningOpen = prefs.evening !== null && hour >= prefs.evening;
+  const todayAt = mins(prefs.today), tomorrowAt = mins(prefs.tomorrow);
+  const morningOpen = todayAt !== null && now >= todayAt && now < todayAt + 240;
+  const eveningOpen = tomorrowAt !== null && now >= tomorrowAt;
+  const hour = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   if (!morningOpen && !eveningOpen) return { skipped: 'not time yet', hour };
 
   const s = await getState(uid);

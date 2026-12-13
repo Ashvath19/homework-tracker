@@ -52,12 +52,16 @@ export function mergeState(a, b) {
   return { classes: list(a.classes, b.classes), tasks: list(a.tasks, b.tasks), meta: a.meta || {} };
 }
 
-// Alert settings (Settings → Notifications). morning/evening are an hour in school time, or null for off.
-export const ALERT_DEFAULTS = { newWork: true, morning: null, evening: 18 };
+// Alert settings (Settings → Notifications). today/tomorrow are a time in school time ("07:30"),
+// or null for off. Settings saved as whole hours (morning/evening) before times existed still count.
+export const ALERT_DEFAULTS = { newWork: true, today: null, tomorrow: '18:00' };
+export const isAlertTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 export function alertPrefs(p) {
   const a = p?.alerts || {};
-  const hour = (v, d) => (v === null ? null : Number.isInteger(v) && v >= 0 && v <= 23 ? v : d);
-  return { newWork: a.newWork !== false, morning: hour(a.morning, ALERT_DEFAULTS.morning), evening: hour(a.evening, ALERT_DEFAULTS.evening) };
+  const fromHour = (h) => (Number.isInteger(h) && h >= 0 && h <= 23 ? `${String(h).padStart(2, '0')}:00` : undefined);
+  const time = (v, oldHour, d) => (v === null ? null : isAlertTime(v) ? v
+    : oldHour === null ? null : fromHour(oldHour) ?? d);
+  return { newWork: a.newWork !== false, today: time(a.today, a.morning, ALERT_DEFAULTS.today), tomorrow: time(a.tomorrow, a.evening, ALERT_DEFAULTS.tomorrow) };
 }
 
 // ---------- profiles ----------

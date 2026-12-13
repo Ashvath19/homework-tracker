@@ -766,7 +766,6 @@ function renderLogin() {
           <li>To cut off access anytime, click <b>Reset</b> on Moodle's <a href="https://learn.vcs.net/user/managetoken.php" target="_blank" rel="noopener">Security keys page</a>, or delete your account in Settings.</li>
         </ul>
       </details>
-      <button type="button" class="link-btn switch" data-action="login-mode" data-mode="code">Log in with a code from another device</button>
     </form>`;
   const codeForm = `
     <form class="login-form" data-form="login-code">
@@ -781,6 +780,7 @@ function renderLogin() {
       <h1><span class="hl">Homework</span></h1>
       <p class="lede">Your Moodle assignments, sorted by when they're due.</p>
       ${loginTabs()}
+      ${loginMode === 'code' ? '' : codeStrip()}
       <div class="beta-note">
         <p><b>Still being tested.</b> It might miss some homework or show the wrong due date, especially for classes with different teachers. Double-check Moodle for anything important, and ${reportLink('report it on GitHub')} if something's off.</p>
         <p><b>Your Moodle key is like a password.</b> This site stores it to read your Moodle account as you. It's run by a student, not VCS, so only use it if you trust whoever runs it. You can cut off access anytime by resetting your key on Moodle.</p>
@@ -789,6 +789,15 @@ function renderLogin() {
       <p class="err" id="login-err" role="alert"></p>
     </div>`;
   $('#main input')?.focus();
+}
+
+// Already logged in somewhere else? Easier than finding your key or link again.
+function codeStrip() {
+  return `<button type="button" class="code-strip" data-action="login-mode" data-mode="code">
+      <span class="code-strip-icon" aria-hidden="true">#</span>
+      <span><b>Already logged in on another device?</b><small>Use a 6-digit code from its Settings instead</small></span>
+      <span class="code-strip-go" aria-hidden="true">›</span>
+    </button>`;
 }
 
 function loginTabs() {
@@ -806,6 +815,7 @@ function renderFeedLogin(kind) {
       <h1><span class="hl">Homework</span></h1>
       <p class="lede">Your ${name} assignments, sorted by when they're due.</p>
       ${loginTabs()}
+      ${codeStrip()}
       <div class="beta-note">
         <p><b>Still being tested.</b> It might miss some homework or show the wrong due date. Double-check ${name} for anything important, and ${reportLink('report it on GitHub')} if something's off.</p>
         <p><b>Your ${name} link works like a password.</b> Anyone with it can see your ${name} calendar and log in here as you, so don't share it. It can't see your grades or messages, or turn anything in.</p>
@@ -827,7 +837,6 @@ function renderFeedLogin(kind) {
             <li>This site is run by a student, not your school. To cut it off, disconnect ${name} in Settings or delete your account.</li>
           </ul>
         </details>
-        <button type="button" class="link-btn switch" data-action="login-mode" data-mode="code">Log in with a code from another device</button>
       </form>
       <p class="err" id="login-err" role="alert"></p>
     </div>`;
@@ -841,6 +850,7 @@ function renderOwnLogin() {
       <h1><span class="hl">Homework</span></h1>
       <p class="lede">Keep track of your homework, sorted by when it's due.</p>
       ${loginTabs()}
+      ${codeStrip()}
       <div class="beta-note">
         <p><b>Still being tested.</b> Something might not work quite right. ${reportLink('Report it on GitHub')} if something's off.</p>
         <p><b>No password.</b> You log in with a passkey: your device's Face ID, fingerprint or PIN. The site never sees your face or fingerprint, and there's no password to leak.</p>
@@ -854,10 +864,8 @@ function renderOwnLogin() {
       <div class="login-or"><span>or</span></div>
       <div class="login-form">
         <button class="btn" data-action="passkey-login">Log in with a passkey</button>
-        <button type="button" class="link-btn switch" data-action="login-mode" data-mode="code">Log in with a code from another device</button>
       </div>` : `
-      <p class="bad">This browser can't use passkeys. Update it, or try Safari or Chrome.</p>
-      <button type="button" class="link-btn switch" data-action="login-mode" data-mode="code">Log in with a code from another device</button>`}
+      <p class="bad">This browser can't use passkeys. Update it, or try Safari or Chrome.</p>`}
       <p class="err" id="login-err" role="alert"></p>
     </div>`;
 }
@@ -1666,19 +1674,21 @@ function scheduleCard() {
 }
 
 // Which alerts you get, and when (saved on your account, so they apply to every device).
-const hourName = (h) => (h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`);
+const ALERT_START = { today: '07:00', tomorrow: '18:00' }; // where the time starts when you turn one on
 function alertPrefsCard() {
-  const a = me.alerts || { newWork: true, morning: null, evening: 18 };
-  const pick = (key, hours) => `<select class="field" data-alert="${key}">
-      <option value="" ${a[key] === null ? 'selected' : ''}>Off</option>
-      ${hours.map((h) => `<option value="${h}" ${a[key] === h ? 'selected' : ''}>${hourName(h)}</option>`).join('')}
-    </select>`;
-  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const a = me.alerts || { newWork: true, today: null, tomorrow: '18:00' };
+  const row = (key, title, sub) => `
+      <div class="alert-row">
+        <label class="alert-name" for="alert-${key}-on"><b>${title}</b><small>${sub}</small></label>
+        <input type="time" class="field alert-time" data-alert="${key}" value="${a[key] || ALERT_START[key]}" ${a[key] ? '' : 'hidden'} aria-label="${title} time">
+        <input type="checkbox" class="switch-box" id="alert-${key}-on" data-alert-on="${key}" ${a[key] ? 'checked' : ''}>
+      </div>`;
   return `<div class="alert-prefs">
-      ${linked() ? `<label class="alert-row"><span><b>New homework</b><small>When something new shows up on ${srcName()}</small></span>
-        <input type="checkbox" data-alert="newWork" ${a.newWork ? 'checked' : ''}></label>` : ''}
-      <label class="alert-row"><span><b>Due today</b><small>A morning list of what's due that day</small></span>${pick('morning', range(5, 12))}</label>
-      <label class="alert-row"><span><b>Due tomorrow</b><small>An evening list of what's due the next day</small></span>${pick('evening', range(14, 22))}</label>
+      ${linked() ? `<div class="alert-row">
+        <label class="alert-name" for="alert-new"><b>New homework</b><small>When something new shows up on ${srcName()}</small></label>
+        <input type="checkbox" class="switch-box" id="alert-new" data-alert-on="newWork" ${a.newWork ? 'checked' : ''}></div>` : ''}
+      ${row('today', 'Due today', "A list of what's due that day")}
+      ${row('tomorrow', 'Due tomorrow', "A list of what's due the next day")}
     </div>
     <p class="hint">These go to every device you've turned notifications on for. Each one comes on the site's first check after that time, so it can be up to an hour late.</p>`;
 }
@@ -2320,11 +2330,16 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
-  if (e.target.dataset.alert) {
+  if (e.target.dataset.alert || e.target.dataset.alertOn) {
     const box = e.target.closest('.alert-prefs');
-    const val = (k) => { const el = box.querySelector(`[data-alert="${k}"]`); return el ? (el.value === '' ? null : Number(el.value)) : undefined; };
-    const nw = box.querySelector('[data-alert="newWork"]');
-    const alerts = { newWork: nw ? nw.checked : me.alerts?.newWork !== false, morning: val('morning'), evening: val('evening') };
+    const on = (k) => box.querySelector(`[data-alert-on="${k}"]`)?.checked;
+    const time = (k) => {
+      const el = box.querySelector(`[data-alert="${k}"]`);
+      el.hidden = !on(k);
+      return on(k) ? (el.value || ALERT_START[k]) : null;
+    };
+    const nw = box.querySelector('[data-alert-on="newWork"]');
+    const alerts = { newWork: nw ? nw.checked : me.alerts?.newWork !== false, today: time('today'), tomorrow: time('tomorrow') };
     try { const r = await api('PUT', '/api/account', { alerts }); me = { ...me, alerts: r.alerts }; toast('Saved'); }
     catch (err) { toast(err.message); render(); }
     return;
