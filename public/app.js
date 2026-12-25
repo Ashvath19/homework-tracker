@@ -1748,9 +1748,17 @@ function renderSettings() {
       <div class="row"><button class="btn" data-action="share">Share the link</button></div>
     </section>` : ''}
     ${ONLINE && me ? `<section class="card"><h3>Nova</h3>
-      <p>Nova is an iPad and Mac app that turns your handouts and slides into study guides, flashcards, quizzes and practice tests. Connect it with an app key: it can read your homework and its files, but it can't change anything.</p>
+      <p>Nova is an iPad and Mac app that turns your handouts and slides into study guides, flashcards, quizzes and practice tests. Connecting it makes an API key named Nova: it can read your homework and its files, but it can't change anything.</p>
       <div class="row"><button class="primary" data-action="app-key">Connect Nova</button></div>
       <div id="app-key"></div>
+    </section>
+    <section class="card"><h3>API Key</h3>
+      <p>Let your own apps, like Jarvis, read your homework. A key can read your homework and its files, but it can't change anything. Treat it like a password.</p>
+      <form class="row" data-form="api-key">
+        <input name="name" class="field" maxlength="30" placeholder="Name it, like Jarvis" aria-label="Key name" autocomplete="off">
+        <button class="primary">Create API key</button>
+      </form>
+      <div id="api-key-new"></div>
       <div id="app-keys"></div>
     </section>` : ''}
     <section class="card"><h3>About</h3>
@@ -1787,15 +1795,21 @@ function renderSettings() {
   if (drag) sgyBookmark().then((href) => { drag.href = href; drag.removeAttribute('data-action'); }).catch(() => {});
 }
 
-// ---------- Nova app keys ----------
+// ---------- API keys (Nova, Jarvis, your own apps) ----------
 let newAppKey = null; // shown once, right after it's made
 function appKeysList(keys) {
   const el = $('#app-keys');
   if (!el) return;
-  el.innerHTML = keys.length ? `<p class="hint">Connected app keys:</p>${keys.map((k) => `
-    <div class="row"><span>Made ${esc(new Date(k.createdAt).toLocaleDateString())}</span>
-      <button class="link-btn" data-action="app-key-off" data-id="${esc(k.id)}">Turn off</button></div>`).join('')}` : '';
+  el.innerHTML = keys.length ? `<p class="hint">Your keys (up to 5):</p><div class="key-list">${keys.map((k) => `
+    <div class="key-row"><span><b>${esc(k.name || 'API key')}</b><small>Made ${esc(new Date(k.createdAt).toLocaleDateString())}</small></span>
+      <button class="link-btn" data-action="app-key-off" data-id="${esc(k.id)}" data-name="${esc(k.name || 'API key')}">Turn off</button></div>`).join('')}</div>` : '';
 }
+const shownKey = (note) => `
+  <div class="new-key">
+    <code class="new-key-text">${esc(newAppKey)}</code>
+    <div class="row"><button class="btn" data-action="copy-app-key">Copy</button></div>
+    <p class="hint">${note} This key won't be shown again. If you lose it, turn it off and make a new one.</p>
+  </div>`;
 async function loadAppKeys() {
   try { appKeysList((await api('GET', '/api/app?action=keys')).keys); } catch { /* card just stays without the list */ }
 }
@@ -2248,7 +2262,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'app-key': {
       try {
-        const r = await api('POST', '/api/app?action=key');
+        const r = await api('POST', '/api/app?action=key', { name: 'Nova' });
         newAppKey = r.key;
         $('#app-key').innerHTML = `
           <div class="row"><a class="primary" href="${esc(r.connectUrl)}">Open in Nova</a>
@@ -2259,12 +2273,13 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'copy-app-key': {
-      try { await navigator.clipboard.writeText(newAppKey || ''); toast('Copied. Paste it in Nova.'); }
-      catch { toast("Couldn't copy. Use Open in Nova instead."); }
+      try { await navigator.clipboard.writeText(newAppKey || ''); toast('Copied'); }
+      catch { toast("Couldn't copy. Select the key and copy it yourself."); }
       break;
     }
     case 'app-key-off': {
-      try { appKeysList((await api('DELETE', `/api/app?action=key&id=${encodeURIComponent(el.dataset.id)}`)).keys); toast('That app key is off.'); }
+      if (!confirm(`Turn off "${el.dataset.name}"? Anything using it stops working right away.`)) break;
+      try { appKeysList((await api('DELETE', `/api/app?action=key&id=${encodeURIComponent(el.dataset.id)}`)).keys); toast('That key is off.'); }
       catch (err) { toast(err.message); }
       break;
     }
@@ -2395,6 +2410,20 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('submit', async (e) => {
   const f = e.target;
+  if (f.dataset.form === 'api-key') {
+    e.preventDefault();
+    const btn = f.querySelector('button');
+    btn.disabled = true;
+    try {
+      const r = await api('POST', '/api/app?action=key', { name: f.name.value });
+      newAppKey = r.key;
+      f.reset();
+      $('#api-key-new').innerHTML = shownKey('Paste it into the app that asked for it.');
+      appKeysList(r.keys);
+    } catch (err) { toast(err.message); }
+    btn.disabled = false;
+    return;
+  }
   if (f.dataset.form === 'login-key' || f.dataset.form === 'login-code') {
     e.preventDefault();
     const btn = f.querySelector('button.primary');

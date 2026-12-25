@@ -275,6 +275,13 @@ details.completed summary { cursor: pointer; color: var(--ink-2); font-size: 13p
 .switch-box:checked { background: var(--accent); }
 .switch-box:checked::after { transform: translateX(18px); background: var(--on-accent); }
 .switch-box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.key-list { display: grid; }
+.key-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.key-row span { display: grid; gap: 2px; }
+.key-row small { font-size: 13px; color: var(--ink-2); }
+.new-key { margin: 12px 0; padding: 12px; border: 1.5px solid var(--ink); border-radius: 12px; display: grid; gap: 10px; }
+.new-key-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; user-select: all; }
+.new-key .hint { margin: 0; }
 .hint { font-size: 14px; color: var(--ink-2); }
 .card details summary { cursor: pointer; margin: 4px 0 8px; }
 .field { flex: 1 1 240px; font-size: 14px; }

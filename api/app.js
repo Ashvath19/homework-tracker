@@ -1,7 +1,7 @@
-// Nova (the iPad/Mac study app) connection.
+// API keys: read-only access for your own apps (Nova, the iPad/Mac study app; Jarvis; anything else).
 // GET    /api/app?action=homework   → your classes + homework with attached files   (app key or login)
 // GET    /api/app?action=keys       → the app keys you've made                       (login only)
-// POST   /api/app?action=key        → make a new app key (shown once)                (login only)
+// POST   /api/app?action=key { name? } → make a new app key (shown once)             (login only)
 // DELETE /api/app?action=key&id=…   → turn an app key off                            (login only)
 // App keys are read-only: they can list homework and download files (/api/file), nothing else.
 import crypto from 'node:crypto';
@@ -41,18 +41,20 @@ export default async function handler(req, res) {
   if (!uid) return;
   const profile = await getProfile(uid);
   const keys = profile.appKeys || [];
-  const list = () => keys.map(({ id, createdAt }) => ({ id, createdAt }));
+  // Keys made before they had names show as "API key".
+  const list = () => keys.map(({ id, createdAt, name }) => ({ id, createdAt, name: name || 'API key' }));
 
   if (action === 'keys' && req.method === 'GET') return res.json({ keys: list() });
 
   if (action === 'key' && req.method === 'POST') {
-    // Oldest key goes when you make a sixth, so the list can't grow forever.
-    while (keys.length >= MAX_KEYS) await redis.del(K.appKey(keys.shift().hash));
+    // Never turn an old key off by surprise: that would quietly disconnect an app.
+    if (keys.length >= MAX_KEYS) return res.status(409).json({ error: `You have ${MAX_KEYS} keys, the most you can have. Turn one off first.`, keys: list() });
+    const name = String(req.body?.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) || 'API key';
     const key = `gs_${crypto.randomBytes(32).toString('base64url')}`;
     const hash = appKeyHash(key);
     const id = hash.slice(0, 10);
     await redis.set(K.appKey(hash), { uid, fp: sessionFp(profile), id });
-    keys.push({ id, hash, createdAt: Date.now() });
+    keys.push({ id, hash, createdAt: Date.now(), name });
     profile.appKeys = keys;
     await saveProfile(uid, profile);
     const site = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
