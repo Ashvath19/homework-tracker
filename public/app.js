@@ -1753,9 +1753,9 @@ function renderSettings() {
       <div id="app-key"></div>
     </section>
     <section class="card"><h3>API Key</h3>
-      <p>Let your own apps, like Jarvis, read your homework. A key can read your homework and its files, but it can't change anything. Treat it like a password.</p>
+      <p>Let other apps you use read your homework. A key can read your homework and its files, but it can't change anything. Treat it like a password.</p>
       <form class="row" data-form="api-key">
-        <input name="name" class="field" maxlength="30" placeholder="Name it, like Jarvis" aria-label="Key name" autocomplete="off">
+        <input name="name" class="field" maxlength="30" placeholder="Key name (optional)" aria-label="Key name" autocomplete="off">
         <button class="primary">Create API key</button>
       </form>
       <div id="api-key-new"></div>
@@ -1795,7 +1795,7 @@ function renderSettings() {
   if (drag) sgyBookmark().then((href) => { drag.href = href; drag.removeAttribute('data-action'); }).catch(() => {});
 }
 
-// ---------- API keys (Nova, Jarvis, your own apps) ----------
+// ---------- API keys (Nova and other apps) ----------
 let newAppKey = null; // shown once, right after it's made
 function appKeysList(keys) {
   const el = $('#app-keys');
