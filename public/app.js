@@ -1834,7 +1834,9 @@ function b64ToBytes(b64) {
 }
 
 // ---------- details view ----------
-const fileHref = (u) => (/^https:\/\/learn\.vcs\.net\/(webservice\/)?pluginfile\.php\//.test(u) && ONLINE ? `/api/file?u=${encodeURIComponent(u)}` : u);
+// Only web links can open. Links come from teachers' pages, so a "javascript:" one must never become a link here.
+const webHref = (u) => { try { return /^https?:$/.test(new URL(String(u || ''), location.href).protocol) ? String(u) : ''; } catch { return ''; } };
+const fileHref = (u) => (/^https:\/\/learn\.vcs\.net\/(webservice\/)?pluginfile\.php\//.test(u) && ONLINE ? `/api/file?u=${encodeURIComponent(u)}` : webHref(u));
 function fileKind(f) {
   const ext = (f.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] || f.url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || '').toLowerCase();
   if (/docs\.google\.com\/document/.test(f.url)) return 'Doc';
@@ -1856,6 +1858,7 @@ function descHtml(text) {
 }
 
 function fileList(title, list, cls = '') {
+  list = list.filter((f) => fileHref(f.url));
   if (!list.length) return '';
   return `
       <section class="detail-files ${cls}">
@@ -1877,7 +1880,7 @@ function openDetail(id) {
   const tag = TAGS[t.tag] || TAGS.homework;
   const files = t.files?.length ? t.files : (t.link ? [{ name: 'Linked file', url: t.link }] : []);
   const dueText = t.due ? parseDate(t.due).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : 'No due date';
-  const lesson = t.lessonUrl || (t.source === 'lesson' ? t.url : null);
+  const lesson = webHref(t.lessonUrl || (t.source === 'lesson' ? t.url : null));
   const fileUrls = new Set(files.map((f) => f.url));
   const study = (t.study || []).filter((f) => !fileUrls.has(f.url));
   const lessonTitle = t.lessonTitle || t.chapter;
@@ -1906,8 +1909,8 @@ function openDetail(id) {
     <div class="detail-actions">
       <button class="primary" data-action="detail-done">${t.done ? 'Mark not done' : 'Mark done'}</button>
       <button class="btn" data-action="detail-edit">Edit</button>
-      ${t.source === 'moodle' && t.url ? `<a class="link-btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open on Moodle</a>` : ''}
-      ${(t.source === 'canvas' || t.source === 'schoology') && t.url ? `<a class="link-btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open on ${SOURCE_NAMES[t.source]}</a>` : ''}
+      ${t.source === 'moodle' && webHref(t.url) ? `<a class="link-btn" href="${esc(webHref(t.url))}" target="_blank" rel="noopener">Open on Moodle</a>` : ''}
+      ${(t.source === 'canvas' || t.source === 'schoology') && webHref(t.url) ? `<a class="link-btn" href="${esc(webHref(t.url))}" target="_blank" rel="noopener">Open on ${SOURCE_NAMES[t.source]}</a>` : ''}
     </div>`;
   $('#detail-dialog').showModal();
 }
@@ -1932,7 +1935,7 @@ function openTaskDialog(id) {
   f.due.value = t.due || '';
   f.notes.value = t.notes || '';
   const link = $('#task-link');
-  const href = t.link || t.url;
+  const href = webHref(t.link || t.url);
   link.hidden = !href;
   if (href) { link.href = href; link.textContent = t.link ? 'Open linked file' : SOURCE_NAMES[t.source] && t.source !== 'moodle' ? `Open in ${SOURCE_NAMES[t.source]}` : 'Open in Moodle'; }
   $('#task-dialog').showModal();

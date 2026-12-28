@@ -42,7 +42,8 @@ export function linksIn(html, base) {
     const href = decode(m[1]);
     if (!href || /^(mailto|javascript|#)/i.test(href)) continue;
     let url;
-    try { url = new URL(href, base || MOODLE_BASE + '/').href; } catch { continue; }
+    // Check the scheme after parsing: the URL parser drops tabs and newlines, so "java\tscript:" gets past the text check above.
+    try { const u = new URL(href, base || MOODLE_BASE + '/'); if (!/^https?:$/.test(u.protocol)) continue; url = u.href; } catch { continue; }
     const name = decode(m[2].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim() || fileName(url);
     out.push({ name: safeDecode(name), url: isMoodleFile(url) ? cleanFileUrl(url) : url });
   }

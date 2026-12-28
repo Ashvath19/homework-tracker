@@ -108,7 +108,8 @@ const DUE_RE = new RegExp(`\\bdue\\s*:?\\s*(?:by\\s+|on\\s+)?(?:[a-z]+day,?\\s*)
 export function extractHomework(html, baseUrl = '') {
   const resolve = (href) => {
     if (!href || /^(mailto|javascript):/i.test(href)) return null;
-    try { return new URL(href, baseUrl || MOODLE_BASE + '/').href; } catch { return null; }
+    // Check the scheme after parsing: the URL parser drops tabs and newlines, so "java\tscript:" gets past a text check.
+    try { const u = new URL(href, baseUrl || MOODLE_BASE + '/'); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; }
   };
   const lines = htmlToLines(html);
   const out = [];
