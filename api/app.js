@@ -1,11 +1,12 @@
 // API keys: read-only access for your own apps (Nova, the iPad/Mac study app; Jarvis; anything else).
-// GET    /api/app?action=homework   → your classes + homework with attached files   (app key or login)
+// GET    /api/app?action=homework   → your classes + homework with attached files, and days off   (app key or login)
 // GET    /api/app?action=keys       → the app keys you've made                       (login only)
 // POST   /api/app?action=key { name? } → make a new app key (shown once)             (login only)
 // DELETE /api/app?action=key&id=…   → turn an app key off                            (login only)
-// App keys are read-only: they can list homework and download files (/api/file), nothing else.
+// App keys are read-only: they can list homework and days off, and download files (/api/file), nothing else.
 import crypto from 'node:crypto';
 import { redis, K, requireUser, getProfile, saveProfile, getState, sessionFp, appKeyHash } from './_lib.js';
+import { noSchool } from './_noSchool.js';
 
 const MAX_KEYS = 5;
 
@@ -21,6 +22,7 @@ export default async function handler(req, res) {
       .map((f) => ({ name: String(f.name || 'File'), url: f.url }));
     return res.json({
       name: profile?.name || null,
+      noSchool: await noSchool(profile), // weekdays off, or null when we don't know
       classes: state.classes.filter((c) => !c.deleted).map((c) => ({ id: c.id, name: c.name, color: c.color || null })),
       tasks: state.tasks.filter((t) => !t.deleted).map((t) => ({
         id: t.id,
