@@ -6,7 +6,7 @@
 import { redis, K, getProfile, saveProfile, startSession, encrypt, decrypt, fingerprint, tooManyFailures, sessionFp } from './_lib.js';
 import { handlePasskey } from './_passkey.js';
 import { ws, MOODLE_BASE } from './_moodle.js';
-import { syncUser } from './sync.js';
+import { syncNow } from './sync.js';
 import { connectFeed, feedKindOf } from './_feeds.js';
 
 export default async function handler(req, res) {
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     if (r.error) { await limit.record(); return res.status(400).json({ error: r.error }); }
     await startSession(res, r.uid, sessionFp(r.profile));
     let sync = {};
-    try { sync = await syncUser(r.uid, { notify: false }); } catch (e) { sync = { syncError: e.message }; }
+    try { sync = await syncNow(r.uid); } catch (e) { sync = { syncError: e.message }; }
     return res.json({ ok: true, name: r.profile.name, created: r.created, ...sync });
   }
 
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
   await startSession(res, result.uid, result.fp);
 
   let sync = {};
-  try { sync = await syncUser(result.uid, { notify: false }); } catch (e) { sync = { syncError: e.message }; }
+  try { sync = await syncNow(result.uid); } catch (e) { sync = { syncError: e.message }; }
   res.json({ ok: true, name: result.name, ...sync });
 }
 

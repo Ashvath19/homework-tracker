@@ -5,7 +5,7 @@
 import { waitUntil } from '@vercel/functions';
 import {
   redis, K, getState, putState, mergeState, getProfile, saveProfile, currentUser, isCron,
-  decrypt, sendPush, ymd, addDays, dueLabel, TZ, alertPrefs,
+  decrypt, sendPush, ymd, addDays, dueLabel, TZ, alertPrefs, allowSync,
 } from './_lib.js';
 import { diffWithMoodle } from './_moodle.js';
 import { fetchFeed, diffWithFeed, feedKinds, FEEDS } from './_feeds.js';
@@ -65,13 +65,20 @@ export default async function handler(req, res) {
   if (!uid) return res.status(401).json({ error: 'login' });
   if (mode !== 'sync') return res.status(403).json({ error: 'not allowed' });
   try {
-    res.json({ ok: true, ...(await syncUser(uid, { notify: false })) });
+    res.json({ ok: true, ...(await syncNow(uid)) });
   } catch (e) {
-    res.status(500).json({ ok: false, error: String(e.message || e) });
+    res.status(e.status || 500).json({ ok: false, error: String(e.message || e) });
   }
 }
 
-export async function syncUser(uid, { notify }) {
+const TOO_MANY = 'Checked too many times this hour. Try again in a bit.';
+// A check someone started themselves (by logging in, saving a link or pressing the button), so it's limited.
+export async function syncNow(uid) {
+  if (!(await allowSync(uid))) throw Object.assign(new Error(TOO_MANY), { status: 429 });
+  return syncUser(uid, { notify: false });
+}
+
+async function syncUser(uid, { notify }) {
   const profile = await getProfile(uid);
   const feedKind = !profile?.moodle && feedKinds.find((k) => profile?.[k]?.feedEnc);
   if (feedKind) return finishSync(uid, await feedDiff(uid, profile, feedKind), notify);

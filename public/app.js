@@ -716,7 +716,28 @@ function toast(msg) {
 }
 
 // ---------- rendering ----------
+// Redrawing replaces everything in <main>, which would send a keyboard user back to the top of the page.
+// Remember which control had focus (by its form, data-* values, name and id) and find it again afterwards.
+const focusKey = (el) => [el.tagName, el.id, el.name || '', el.closest('[data-id]')?.dataset.id || '',
+  el.closest('form')?.dataset.form || '', JSON.stringify(el.dataset)].join('|');
 function render() {
+  const main = $('#main');
+  const el = document.activeElement;
+  const had = el && el !== main && main.contains(el) ? el : null;
+  const page = location.hash;
+  const key = had && focusKey(had);
+  // things inside a closed section (like Completed) can't take focus
+  const shown = (x) => x.getClientRects().length > 0 && !x.closest('details:not([open]) > :not(summary)');
+  const boxes = () => [...main.querySelectorAll('[data-action=toggle]')].filter(shown);
+  const boxAt = had?.dataset.action === 'toggle' ? boxes().indexOf(had) : -1;
+  draw();
+  if (!had || had.isConnected || location.hash !== page) return;
+  const left = boxes();
+  const same = [...main.querySelectorAll(had.tagName)].find((x) => focusKey(x) === key && shown(x));
+  // homework that was ticked off can move out of sight: go to the one that took its place
+  (same || (boxAt >= 0 && left[Math.min(boxAt, left.length - 1)]))?.focus?.({ preventScroll: true });
+}
+function draw() {
   document.body.classList.toggle('locked', ONLINE && !authed);
   if (ONLINE && !authed) return renderLogin();
 
@@ -928,7 +949,7 @@ function taskRow(t, showClass) {
         </span>` : '';
   return `
     <li class="task ${t.done ? 'done' : ''} ${tag.big ? 'big' : ''}" data-id="${t.id}">
-      <input type="checkbox" data-action="toggle" ${t.done ? 'checked' : ''} aria-label="Mark done">
+      <input type="checkbox" data-action="toggle" ${t.done ? 'checked' : ''} aria-label="Mark ${esc(t.title)} done">
       <div class="task-body">
         <button class="task-title" data-action="open-task">${title}</button>
         ${meta}
@@ -1376,7 +1397,7 @@ async function sgyBookmark() {
 
 function feedCard() {
   const form = (label, placeholder) => `<form class="row" data-form="feed">
-      <input name="feed" placeholder="${placeholder}" autocomplete="off" spellcheck="false" required class="field">
+      <input name="feed" placeholder="${placeholder}" aria-label="Calendar link" autocomplete="off" spellcheck="false" required class="field">
       <button class="btn">${label}</button>
     </form>`;
   if (!feed) return `
@@ -1724,7 +1745,7 @@ function renderSettings() {
       <summary class="hint">Replace your Moodle key</summary>
       <p class="hint">On Moodle's <a href="https://learn.vcs.net/user/managetoken.php" target="_blank" rel="noopener">Security keys page</a>, click Reset in the Moodle mobile web service row and copy the key it shows. Your other devices will be logged out and need a new code.</p>
       <form class="row" data-form="moodle">
-        <input name="token" placeholder="Paste your new Moodle key" autocomplete="off" spellcheck="false" required class="field">
+        <input name="token" placeholder="Paste your new Moodle key" aria-label="New Moodle key" autocomplete="off" spellcheck="false" required class="field">
         <button class="btn">Save key</button>
       </form>
     </details>`;

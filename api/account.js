@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { redis, K, requireUser, deleteUser, endSession, startSession, sessionFp, getProfile, saveProfile, getState, putState, tooManyFailures, encrypt, fingerprint, mergeState, alertPrefs, isAlertTime } from './_lib.js';
 import { cleanName } from './_passkey.js';
 import { connectFeed, feedKindOf, feedKinds, FEEDS, feedInfo, cleanFeedUrl, fetchFeed, addMapClasses } from './_feeds.js';
-import { syncUser } from './sync.js';
+import { syncNow } from './sync.js';
 
 export default async function handler(req, res) {
   const uid = await requireUser(req, res);
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       const added = addMapClasses(st, all);
       if (added.length) { const merged = mergeState(st, { classes: added, tasks: [] }); merged.meta = st.meta; await putState(uid, merged); }
       let sync = {};
-      try { sync = await syncUser(uid, { notify: false }); } catch (e) { sync = { syncError: e.message }; }
+      try { sync = await syncNow(uid); } catch (e) { sync = { syncError: e.message }; }
       return res.json({ ok: true, feed: feedInfo(p), classes: all.length, assignments: total, ...sync });
     }
     // Schoology class calendars: { sgyClass: link, name? } adds one; { sgyClassRemove: key } removes one.
@@ -91,7 +91,7 @@ export default async function handler(req, res) {
       }
       await saveProfile(uid, p);
       let sync = {};
-      try { sync = await syncUser(uid, { notify: false }); } catch (e) { sync = { syncError: e.message }; }
+      try { sync = await syncNow(uid); } catch (e) { sync = { syncError: e.message }; }
       return res.json({ ok: true, feed: feedInfo(p), ...sync });
     }
     const feedLink = body.feed !== undefined ? body.feed : body.canvas;
@@ -124,7 +124,7 @@ export default async function handler(req, res) {
         await startSession(res, uid, sessionFp(r.profile));
       }
       let sync = {};
-      try { sync = await syncUser(uid, { notify: false }); } catch (e) { sync = { syncError: e.message }; }
+      try { sync = await syncNow(uid); } catch (e) { sync = { syncError: e.message }; }
       return res.json({ ok: true, feed: feedInfo(r.profile), ...sync });
     }
     await saveProfile(uid, p);

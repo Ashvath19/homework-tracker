@@ -130,6 +130,15 @@ export async function tooManyFailures(req, bucket, max) {
   const key = `hw:fail:${bucket}:${ip}:${new Date().toISOString().slice(0, 13)}`;
   return { blocked: (Number(await redis.get(key)) || 0) >= max, async record() { await redis.incr(key); await redis.expire(key, 3600); } };
 }
+// Each check of Moodle, Canvas or Schoology can take 15-20 seconds of server time, so one account
+// can only start this many an hour. The scheduler's own checks don't count.
+const SYNCS_PER_HOUR = 20;
+export async function allowSync(uid) {
+  const key = `hw:syncs:${uid}:${new Date().toISOString().slice(0, 13)}`;
+  const n = await redis.incr(key);
+  if (n === 1) await redis.expire(key, 3600);
+  return n <= SYNCS_PER_HOUR;
+}
 // Returns the signed-in user's id, or sends 401 and returns null.
 export async function requireUser(req, res, opts) {
   res.setHeader('Cache-Control', 'no-store');
