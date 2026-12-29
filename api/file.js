@@ -24,7 +24,13 @@ export default async function handler(req, res) {
     return res.status(404).send("Moodle wouldn't share that file. It may have been removed.");
   }
   const name = decodeURIComponent(url.pathname.split('/').pop() || 'file');
-  res.setHeader('Content-Type', r.headers.get('content-type') || 'application/octet-stream');
+  // Files come from other people but open on this site's address, so a web page or SVG with a script in
+  // it could act as you here. "sandbox" shows it cut off from the site, with scripts turned off.
+  // PDFs are the exception: browsers won't show them sandboxed, and they can't run scripts on the site.
+  const pdf = /^\s*application\/pdf\s*(;[^,]*)?$/i.test(r.headers.get('content-type') || '');
+  res.setHeader('Content-Type', pdf ? 'application/pdf' : r.headers.get('content-type') || 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff'); // open it as the type it says it is, never as a guessed web page
+  res.setHeader('Content-Security-Policy', pdf ? "frame-ancestors 'none'" : "sandbox; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   if (r.headers.get('content-length')) res.setHeader('Content-Length', r.headers.get('content-length'));
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
   res.setHeader('Cache-Control', 'private, max-age=600');
